@@ -33,6 +33,8 @@
         <span class="telemetry-item">FPS <strong id="hud-fps">60</strong></span>
         <span class="telemetry-sep"></span>
         <span class="telemetry-item">DT <strong id="hud-dt">16.7ms</strong></span>
+        <span class="telemetry-sep"></span>
+        <button id="hud-mute-btn" class="hud-mute-btn" type="button" title="Toggle Audio">SFX ON</button>
       </div>
     </header>
 
@@ -115,6 +117,13 @@
         <span class="corner-bolt corner-br"></span>
         <p class="loading-kicker">WORKSHOP DRIVE SELECT</p>
         <h2 class="state-title">KINETIC BOBBIN</h2>
+        <div id="level-indicators" class="level-indicators" aria-label="Five Level Progress">
+          <span class="lvl-dot is-active" data-lvl="1">1</span>
+          <span class="lvl-dot" data-lvl="2">2</span>
+          <span class="lvl-dot" data-lvl="3">3</span>
+          <span class="lvl-dot" data-lvl="4">4</span>
+          <span class="lvl-dot" data-lvl="5">5</span>
+        </div>
         <p class="state-desc">Press <strong>Space</strong> or click to wind the bobbin before time expires.</p>
         <div id="menu-level-grid" class="level-grid" aria-label="Select Level"></div>
         <button id="menu-play-btn" class="enter-btn" type="button">START LEVEL 01</button>

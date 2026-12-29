@@ -27,6 +27,7 @@ function init() {
     hudThread: document.getElementById('hud-thread'),
     hudFps: document.getElementById('hud-fps'),
     hudDt: document.getElementById('hud-dt'),
+    hudMuteBtn: document.getElementById('hud-mute-btn'),
     statusLed: document.getElementById('status-led'),
     statusText: document.getElementById('hud-status-text'),
 

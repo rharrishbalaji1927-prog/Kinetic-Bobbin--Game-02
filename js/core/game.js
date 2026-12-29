@@ -118,6 +118,12 @@ export class Game {
       this._updateTutorialUI();
     });
 
+    // Audio mute toggle
+    this.dom.hudMuteBtn?.addEventListener('click', () => {
+      const on = this.audioManager.toggleMute();
+      this.dom.hudMuteBtn.textContent = on ? 'SFX ON' : 'SFX OFF';
+    });
+
     // DOM button bindings
     this.dom.enterBtn?.addEventListener('click', () => {
       if (this.state.phase === GamePhase.READY) {
@@ -367,6 +373,10 @@ export class Game {
     if (this.dom.hudLevel) {
       this.dom.hudLevel.textContent = `L${this.state.levelId}`;
     }
+    const dots = document.querySelectorAll('.lvl-dot');
+    dots.forEach((dot) => {
+      dot.classList.toggle('is-active', Number(dot.dataset.lvl) === this.state.levelId);
+    });
     if (this.dom.hudTime) {
       this.dom.hudTime.textContent = `${Math.ceil(this.state.timeRemaining)}s`;
     }
