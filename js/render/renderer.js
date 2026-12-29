@@ -31,7 +31,7 @@ export class Renderer {
    * @param {object} [threadState=null]
    * @param {object} [windState=null]
    */
-  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null, windState = null, mirrorState = null) {
+  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null, windState = null, mirrorState = null, particleSystem = null) {
     const ctx = this.canvasManager.ctx;
     const width = this.canvasManager.width;
     const height = this.canvasManager.height;
@@ -60,6 +60,9 @@ export class Renderer {
       this._drawKineticBobbin(ctx, state.bobbin, width, height, scale, state);
     }
     this._drawDustMotes(ctx, state.dustMotes, width, height, state.workshopTime);
+    if (particleSystem) {
+      particleSystem.render(ctx);
+    }
     this._drawVignette(ctx, width, height);
 
     // Subtle warning vignette pulse when spool thread is low or critical

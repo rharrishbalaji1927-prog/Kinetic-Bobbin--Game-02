@@ -8,6 +8,7 @@ import { WindSystem } from './windSystem.js';
 import { MirrorSystem } from './mirrorSystem.js';
 import { TutorialSystem } from './tutorialSystem.js';
 import { AudioManager } from './audioManager.js';
+import { ParticleSystem } from './particleSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { getPatternById } from '../config/patterns.js';
@@ -31,8 +32,10 @@ export class Game {
     this.mirrorSystem = new MirrorSystem();
     this.tutorialSystem = new TutorialSystem();
     this.audioManager = new AudioManager();
+    this.particles = new ParticleSystem();
     this.renderer = new Renderer(this.canvasManager);
     this._wasGusting = false;
+    this._lastStitchCount = 0;
 
     this.hudUpdateTimer = 0;
 
@@ -313,9 +316,27 @@ export class Game {
           this.audioManager.playCrank(this.bobbin.speedNormalized);
         }
         const ts = this.threadSystem.getState();
-        if (ts.completedStitches > 0) {
+        if (ts.completedStitches > this._lastStitchCount) {
           this.audioManager.playSeamStitch(ts.completedStitches);
+          const ratio = ts.completedStitches / Math.max(1, ts.totalStitches);
+          this.particles.emitStitchBurst(
+            this.canvasManager.width * (0.28 + ratio * 0.44),
+            Math.max(92, this.canvasManager.height * 0.22),
+            ts.pattern?.accentColor || '#f0cb78'
+          );
         }
+        this._lastStitchCount = ts.completedStitches;
+
+        if (this.bobbin.speedNormalized > 0.65 && Math.random() < 0.35) {
+          const bt = this.bobbin.getTransform(this.canvasManager.width, this.canvasManager.height);
+          this.particles.emitMomentumSpark(
+            bt.x + (Math.random() - 0.5) * 60 * bt.scale,
+            bt.y + (Math.random() - 0.5) * 40 * bt.scale,
+            this.bobbin.speedNormalized
+          );
+        }
+
+        this.particles.update(dt);
 
         this.tutorialSystem.update(dt, {
           bobbin: this.bobbin,
@@ -344,7 +365,8 @@ export class Game {
       this.bobbin,
       this.threadSystem.getState(),
       this.windSystem.getState(),
-      this.mirrorSystem.getState()
+      this.mirrorSystem.getState(),
+      this.particles
     );
 
     // Throttle DOM telemetry updates to ~10 Hz
