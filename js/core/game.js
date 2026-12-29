@@ -66,23 +66,13 @@ export class Game {
 
     // Level change listener
     this.levelManager.onLevelChange((level) => {
-      this.state.applyLevelConfig(level);
-      this.bobbin.configure({ physics: { maxSpeed: level.maxSpeed || 10.5 } });
-      this.threadSystem.setPattern(getPatternById(level.patternId));
-      this.threadSystem.init({ spoolCapacity: level.spoolCapacity || 130 });
-      this.windSystem.init(level.wind || {});
-      this.mirrorSystem.reset(level.mirrorCount || 2);
+      this._applyLevelSetup(level);
       this._updateLevelHUD();
+      this._renderLevelList();
     });
 
     // Apply initial level config
-    const initLvl = this.levelManager.currentLevel;
-    this.state.applyLevelConfig(initLvl);
-    this.bobbin.configure({ physics: { maxSpeed: initLvl.maxSpeed || 10.5 } });
-    this.threadSystem.setPattern(getPatternById(initLvl.patternId));
-    this.threadSystem.init({ spoolCapacity: initLvl.spoolCapacity || 130 });
-    this.windSystem.init(initLvl.wind || {});
-    this.mirrorSystem.reset(initLvl.mirrorCount || 2);
+    this._applyLevelSetup(this.levelManager.currentLevel);
 
     // Consistent Space control across every state
     this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());
@@ -102,15 +92,8 @@ export class Game {
       if (this.state.phase !== GamePhase.PLAYING) return;
       const mirror = this.mirrorSystem.mirrors[idx];
       if (!mirror) return;
-      this.audioManager.unlock();
       this.mirrorSystem.rotateMirror(mirror.id);
-      this.audioManager.playMirror(mirror.isAligned);
-      this.particles.emitMirrorSparks(
-        mirror.rx * this.canvasManager.width,
-        mirror.ry * this.canvasManager.height,
-        mirror.isAligned
-      );
-      this.tutorialSystem.notifyMirrorActivated();
+      this._onMirrorActivated(mirror);
     };
     this.inputManager.onKeyPress('Digit1', () => rotateByIndex(0));
     this.inputManager.onKeyPress('Digit2', () => rotateByIndex(1));
@@ -155,6 +138,32 @@ export class Game {
     });
   }
 
+  _applyLevelSetup(level) {
+    this.state.applyLevelConfig(level);
+    this.bobbin.configure({ physics: { maxSpeed: level.maxSpeed || 10.5 } });
+    this.bobbin.angularVelocity = this.bobbin.config.animation.idleRotationSpeed;
+    this.threadSystem.setPattern(getPatternById(level.patternId));
+    this.threadSystem.init({ spoolCapacity: level.spoolCapacity || 130 });
+    this.windSystem.init(level.wind || {});
+    this.mirrorSystem.reset(level.mirrorCount || 2, level.id || 1);
+    this.particles.reset();
+    this.audioManager.resetStitchTracker();
+    this._lastStitchCount = 0;
+    this._wasGusting = false;
+  }
+
+  _onMirrorActivated(mirror) {
+    if (!mirror) return;
+    this.audioManager.unlock();
+    this.audioManager.playMirror(mirror.isAligned);
+    this.particles.emitMirrorSparks(
+      mirror.rx * this.canvasManager.width,
+      mirror.ry * this.canvasManager.height,
+      mirror.isAligned
+    );
+    this.tutorialSystem.notifyMirrorActivated();
+  }
+
   _handleSpaceAction() {
     switch (this.state.phase) {
       case GamePhase.READY:
@@ -165,7 +174,10 @@ export class Game {
         break;
       case GamePhase.PLAYING:
         if (!this.levelManager.isTransitioning) {
+          this.bobbin.applyInput(1, 0.16);
           this.state.triggerBobbinPulse();
+          this.audioManager.unlock();
+          this.audioManager.playWinding();
         }
         break;
       case GamePhase.PAUSE:
@@ -276,14 +288,9 @@ export class Game {
 
       if (crankInput !== 0) {
         this.bobbin.applyInput(crankInput, dt);
-        // Gently feed bobbin energy when actively cranking
-        this.state.energy = Math.min(
-          this.state.targetEnergy,
-          this.state.energy + Math.min(1, Math.abs(crankInput)) * this.state.pulseGain * 0.45 * dt
-        );
       }
 
-      // Click hits a mirror to rotate it 45°; otherwise pulses the bobbin
+      // Click hits a mirror to rotate it 45°; otherwise gives the bobbin a winding pulse
       if (this.inputManager.pointer.justPressed) {
         const hitMirror = this.mirrorSystem.handlePointerClick(
           this.inputManager.pointer.x,
@@ -291,10 +298,13 @@ export class Game {
           this.canvasManager.width,
           this.canvasManager.height
         );
-        if (!hitMirror) {
-          this.state.triggerBobbinPulse();
+        if (hitMirror) {
+          this._onMirrorActivated(hitMirror);
         } else {
-          this.tutorialSystem.notifyMirrorActivated();
+          this.bobbin.applyInput(1, 0.16);
+          this.state.triggerBobbinPulse();
+          this.audioManager.unlock();
+          this.audioManager.playWinding();
         }
       }
     }
@@ -320,6 +330,9 @@ export class Game {
           this.audioManager.playCrank(this.bobbin.speedNormalized);
         }
         const ts = this.threadSystem.getState();
+        // Sync displayed bobbin progress arc directly with actual pattern progress
+        this.state.energy = ts.patternProgress * this.state.targetEnergy;
+
         if (ts.completedStitches > this._lastStitchCount) {
           this.audioManager.playSeamStitch(ts.completedStitches);
           const ratio = ts.completedStitches / Math.max(1, ts.totalStitches);
@@ -350,9 +363,9 @@ export class Game {
       }
     }
 
-    // Check Win / Lose conditions while PLAYING (connected to actual thread & pattern completion)
+    // Check Win / Lose conditions while PLAYING (connected strictly to actual thread & pattern completion)
     if (this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning) {
-      if (this.threadSystem.isPatternComplete || this.state.energy >= this.state.targetEnergy) {
+      if (this.threadSystem.isPatternComplete) {
         this.state.setPhase(GamePhase.WIN);
       } else if (this.threadSystem.isExhausted || this.state.timeRemaining <= 0) {
         this.state.setPhase(GamePhase.LOSE);
@@ -422,11 +435,16 @@ export class Game {
     this.levelManager.levels.forEach((level, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'level-chip';
-      btn.innerHTML = `<span class="level-chip-id">0${level.id}</span><span class="level-chip-name">${level.name}</span>`;
+      btn.className = 'level-chip' + (idx === this.levelManager.currentIndex ? ' is-current' : '');
+      btn.innerHTML = `<span class="level-chip-id">0${level.id} • ${level.difficulty || ''}</span><span class="level-chip-name">${level.name}</span>`;
       btn.addEventListener('click', () => this.startLevel(idx));
       container.appendChild(btn);
     });
+
+    if (this.dom.menuPlayBtn) {
+      const cur = this.levelManager.currentLevel;
+      this.dom.menuPlayBtn.textContent = `START LEVEL 0${cur.id}`;
+    }
   }
 
   _syncUIWithPhase(phase) {

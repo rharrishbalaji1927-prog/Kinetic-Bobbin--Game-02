@@ -124,8 +124,8 @@ export class Renderer {
     ctx.lineTo(width, cy);
     ctx.stroke();
 
-    // Corner rivets on wall panels
-    ctx.fillStyle = 'rgba(207, 161, 72, 0.16)';
+    // Corner rivets on wall panels (environment-tinted)
+    ctx.fillStyle = env ? env.rivetColor : 'rgba(207, 161, 72, 0.16)';
     for (let x = tile; x < width; x += tile) {
       for (let y = tile; y < height; y += tile) {
         ctx.beginPath();
@@ -305,6 +305,14 @@ export class Renderer {
         ctx.lineTo(ex, y0 + amp);
         ctx.moveTo(sx, y0 + amp);
         ctx.lineTo(ex, y0 - amp);
+      } else if (pattern.guideStyle === 'locked') {
+        const midX = (sx + ex) * 0.5;
+        const amp = 8 * s;
+        ctx.moveTo(sx, y0);
+        ctx.lineTo(midX, y0 - amp);
+        ctx.lineTo(ex, y0);
+        ctx.lineTo(midX, y0 + amp);
+        ctx.closePath();
       } else {
         ctx.moveTo(sx, y0);
         ctx.lineTo(ex, y0);
@@ -335,36 +343,55 @@ export class Renderer {
       const my = m.ry * height;
       const r = m.radius * s;
 
-      ctx.save();
-
       // Draw luminous beam to bobbin when mirror is aligned
       if (m.isAligned) {
+        ctx.save();
         ctx.strokeStyle = 'rgba(240, 203, 120, 0.48)';
         ctx.lineWidth = 3 * s;
         ctx.beginPath();
         ctx.moveTo(mx, my);
         ctx.lineTo(bobbinX, bobbinY);
         ctx.stroke();
+        ctx.restore();
       }
 
-      // Outer brass housing ring
+      // Outer beveled brass housing ring
+      ctx.save();
+      ctx.shadowColor = m.isAligned ? 'rgba(126, 226, 160, 0.35)' : 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = m.isAligned ? 16 : 10;
       ctx.beginPath();
       ctx.arc(mx, my, r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(14, 18, 24, 0.85)';
+      ctx.fillStyle = 'rgba(14, 18, 24, 0.88)';
       ctx.fill();
-      ctx.lineWidth = 2.5 * s;
+      ctx.lineWidth = 2.8 * s;
       ctx.strokeStyle = m.isAligned ? '#7ee2a0' : '#c4963f';
       ctx.stroke();
+      ctx.restore();
 
-      // Rotating mirror bar (exact 45-degree increments)
+      // Inner metallic bezel & rotating mirror bar (exact 45-degree increments)
+      ctx.save();
       ctx.translate(mx, my);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(240, 203, 120, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
       ctx.rotate((m.angleDeg * Math.PI) / 180);
       ctx.strokeStyle = m.isAligned ? '#e6fff0' : '#9cc2e5';
-      ctx.lineWidth = 6 * s;
+      ctx.lineWidth = 6.5 * s;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-r * 0.72, 0);
       ctx.lineTo(r * 0.72, 0);
+      ctx.stroke();
+
+      // Crisp specular highlight on mirror glass
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.8 * s;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, -1.5 * s);
+      ctx.lineTo(r * 0.5, -1.5 * s);
       ctx.stroke();
       ctx.restore();
 

@@ -1,7 +1,7 @@
 /**
  * Configurable Seam Patterns
- * Each pattern defines its stitch geometry, count, required thread length,
- * and visual accent used to track completion against actual bobbin winding.
+ * Each pattern defines its stitch geometry, count, progressively higher
+ * requiredThread length, and visual accent tracked against bobbin winding.
  */
 
 export const SEAM_PATTERNS = Object.freeze({
@@ -18,7 +18,7 @@ export const SEAM_PATTERNS = Object.freeze({
     name: 'Brass Zig-Zag',
     guideStyle: 'zigzag',
     stitches: 12,
-    requiredThread: 100,
+    requiredThread: 115,
     accentColor: '#f0cb78',
   }),
   cross: Object.freeze({
@@ -26,7 +26,7 @@ export const SEAM_PATTERNS = Object.freeze({
     name: 'Steel Cross-Seam',
     guideStyle: 'cross',
     stitches: 14,
-    requiredThread: 100,
+    requiredThread: 130,
     accentColor: '#9aa6b5',
   }),
   chevron: Object.freeze({
@@ -34,7 +34,7 @@ export const SEAM_PATTERNS = Object.freeze({
     name: 'Copper Chevron',
     guideStyle: 'chevron',
     stitches: 16,
-    requiredThread: 100,
+    requiredThread: 145,
     accentColor: '#e07b42',
   }),
   locked: Object.freeze({
@@ -42,7 +42,7 @@ export const SEAM_PATTERNS = Object.freeze({
     name: 'Grand Escapement',
     guideStyle: 'locked',
     stitches: 18,
-    requiredThread: 100,
+    requiredThread: 160,
     accentColor: '#f5d484',
   }),
 });

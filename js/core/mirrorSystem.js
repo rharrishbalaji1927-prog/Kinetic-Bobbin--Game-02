@@ -10,12 +10,14 @@ export class MirrorSystem {
     this.reset();
   }
 
-  reset(count = 2) {
+  reset(count = 2, levelId = 1) {
+    // Vary initial starting angles slightly on higher levels while keeping exact 45° steps
+    const extraOffset = ((levelId - 1) * 45) % 180;
     const presets = [
-      { id: 'left', keyHint: '1', rx: 0.24, ry: 0.56, radius: 28, angleDeg: 0, targetAngleDeg: 45 },
-      { id: 'right', keyHint: '2', rx: 0.76, ry: 0.56, radius: 28, angleDeg: 90, targetAngleDeg: 135 },
-      { id: 'top-left', keyHint: '3', rx: 0.30, ry: 0.38, radius: 24, angleDeg: 180, targetAngleDeg: 45 },
-      { id: 'top-right', keyHint: '4', rx: 0.70, ry: 0.38, radius: 24, angleDeg: 270, targetAngleDeg: 135 },
+      { id: 'left', keyHint: '1', rx: 0.24, ry: 0.56, radius: 28, angleDeg: (0 + extraOffset) % 360, targetAngleDeg: 45 },
+      { id: 'right', keyHint: '2', rx: 0.76, ry: 0.56, radius: 28, angleDeg: (90 + extraOffset) % 360, targetAngleDeg: 135 },
+      { id: 'top-left', keyHint: '3', rx: 0.30, ry: 0.38, radius: 24, angleDeg: (180 + extraOffset) % 360, targetAngleDeg: 45 },
+      { id: 'top-right', keyHint: '4', rx: 0.70, ry: 0.38, radius: 24, angleDeg: (270 + extraOffset) % 360, targetAngleDeg: 135 },
     ];
     const clamped = Math.max(1, Math.min(presets.length, count));
     this.mirrors = presets.slice(0, clamped).map((m) => ({ ...m, isAligned: false }));
@@ -24,19 +26,20 @@ export class MirrorSystem {
 
   /**
    * Rotates the specified mirror by exactly +45 degrees.
-   * @param {string} id 'left' | 'right'
+   * @param {string} id
+   * @returns {object|null} The rotated mirror, or null if not found
    */
   rotateMirror(id) {
     const mirror = this.mirrors.find((m) => m.id === id);
-    if (!mirror) return false;
+    if (!mirror) return null;
     mirror.angleDeg = (mirror.angleDeg + 45) % 360;
     this._syncAlignment();
-    return true;
+    return mirror;
   }
 
   /**
    * Hit-tests a canvas click in CSS pixels and rotates the clicked mirror by 45°.
-   * @returns {boolean} True if a mirror was clicked
+   * @returns {object|null} The clicked mirror if hit, otherwise null
    */
   handlePointerClick(px, py, width, height) {
     for (const m of this.mirrors) {
@@ -45,10 +48,10 @@ export class MirrorSystem {
       const dist = Math.hypot(px - mx, py - my);
       if (dist <= m.radius + 14) {
         this.rotateMirror(m.id);
-        return true;
+        return m;
       }
     }
-    return false;
+    return null;
   }
 
   _syncAlignment() {
