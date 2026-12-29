@@ -23,6 +23,8 @@ function init() {
     hudState: document.getElementById('hud-state'),
     hudLevel: document.getElementById('hud-level'),
     hudTime: document.getElementById('hud-time'),
+    hudThreadItem: document.getElementById('hud-thread-item'),
+    hudThread: document.getElementById('hud-thread'),
     hudFps: document.getElementById('hud-fps'),
     hudDt: document.getElementById('hud-dt'),
     statusLed: document.getElementById('status-led'),

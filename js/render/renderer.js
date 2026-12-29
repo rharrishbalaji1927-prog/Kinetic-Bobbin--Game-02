@@ -52,6 +52,22 @@ export class Renderer {
     this._drawDustMotes(ctx, state.dustMotes, width, height, state.workshopTime);
     this._drawVignette(ctx, width, height);
 
+    // Subtle warning vignette pulse when spool thread is low or critical
+    if (threadState && state.phase === 'PLAYING' && threadState.warningLevel !== 'ok') {
+      const pulse = 0.5 + 0.5 * Math.sin(state.workshopTime * (threadState.warningLevel === 'critical' ? 10 : 5));
+      const color = threadState.warningLevel === 'critical'
+        ? `rgba(220, 65, 45, ${0.14 + pulse * 0.14})`
+        : `rgba(235, 165, 65, ${0.08 + pulse * 0.08})`;
+      const warnGrad = ctx.createRadialGradient(
+        width * 0.5, height * 0.5, Math.min(width, height) * 0.3,
+        width * 0.5, height * 0.5, Math.max(width, height) * 0.72
+      );
+      warnGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      warnGrad.addColorStop(1, color);
+      ctx.fillStyle = warnGrad;
+      ctx.fillRect(0, 0, width, height);
+    }
+
     if (transitionAlpha > 0) {
       ctx.fillStyle = `rgba(7, 9, 12, ${Math.min(1, transitionAlpha)})`;
       ctx.fillRect(0, 0, width, height);

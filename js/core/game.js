@@ -237,7 +237,7 @@ export class Game {
     if (this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning) {
       if (this.threadSystem.isPatternComplete || this.state.energy >= this.state.targetEnergy) {
         this.state.setPhase(GamePhase.WIN);
-      } else if (this.state.timeRemaining <= 0) {
+      } else if (this.threadSystem.isExhausted || this.state.timeRemaining <= 0) {
         this.state.setPhase(GamePhase.LOSE);
       }
     }
@@ -264,6 +264,12 @@ export class Game {
     }
     if (this.dom.hudTime) {
       this.dom.hudTime.textContent = `${Math.ceil(this.state.timeRemaining)}s`;
+    }
+    if (this.dom.hudThread && this.threadSystem) {
+      const ts = this.threadSystem.getState();
+      this.dom.hudThread.textContent = `${Math.ceil(ts.availableThread)}/${ts.spoolCapacity}m`;
+      this.dom.hudThreadItem?.classList.toggle('is-low', ts.warningLevel === 'low');
+      this.dom.hudThreadItem?.classList.toggle('is-critical', ts.warningLevel === 'critical');
     }
   }
 

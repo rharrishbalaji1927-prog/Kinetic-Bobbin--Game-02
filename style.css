@@ -157,6 +157,20 @@ body {
   margin-left: 4px;
 }
 
+.telemetry-item.is-low strong {
+  color: #f0cb78;
+}
+
+.telemetry-item.is-critical strong {
+  color: #ff6b52;
+  animation: pulse-warn 0.8s ease-in-out infinite;
+}
+
+@keyframes pulse-warn {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
 .telemetry-sep {
   width: 1px;
   height: 12px;
