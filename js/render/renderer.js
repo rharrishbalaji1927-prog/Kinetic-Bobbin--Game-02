@@ -1,0 +1,371 @@
+/**
+ * Renderer
+ * Draws the dark mechanical workshop environment, interlocking copper/brass/steel
+ * gear trains, warm overhead lamp lighting, floating dust motes, and the centerpiece
+ * Kinetic Bobbin assembly.
+ */
+export class Renderer {
+  /**
+   * @param {import('../core/canvasManager.js').CanvasManager} canvasManager
+   */
+  constructor(canvasManager) {
+    this.canvasManager = canvasManager;
+    this.palette = {
+      bgTop: '#161b22',
+      bgBottom: '#0a0c10',
+      plateLine: 'rgba(143, 155, 168, 0.08)',
+      gridLine: 'rgba(207, 161, 72, 0.05)',
+      brass:  { light: '#f0cb78', mid: '#c4963f', dark: '#5e4214', stroke: 'rgba(255, 232, 178, 0.25)' },
+      copper: { light: '#e89852', mid: '#b85f27', dark: '#54260e', stroke: 'rgba(255, 200, 150, 0.22)' },
+      steel:  { light: '#9aa6b5', mid: '#525d6b', dark: '#20262e', stroke: 'rgba(220, 230, 240, 0.16)' },
+    };
+  }
+
+  /**
+   * Renders a complete frame.
+   * @param {import('../core/gameState.js').GameState} state
+   */
+  render(state) {
+    const ctx = this.canvasManager.ctx;
+    const width = this.canvasManager.width;
+    const height = this.canvasManager.height;
+
+    if (width <= 0 || height <= 0) return;
+
+    const scale = Math.min(width / 1280, height / 720, 1.25);
+
+    this._drawBackground(ctx, width, height);
+    this._drawWorkbenchPipes(ctx, width, height, scale);
+    this._drawGearTrain(ctx, state.gears, width, height, scale);
+    this._drawOverheadLight(ctx, width, height);
+    this._drawKineticBobbin(ctx, state.bobbin, width, height, scale);
+    this._drawDustMotes(ctx, state.dustMotes, width, height, state.workshopTime);
+    this._drawVignette(ctx, width, height);
+  }
+
+  _drawBackground(ctx, width, height) {
+    const grad = ctx.createRadialGradient(
+      width * 0.5, height * 0.36, 20,
+      width * 0.5, height * 0.5, Math.max(width, height) * 0.78
+    );
+    grad.addColorStop(0, '#232832');
+    grad.addColorStop(0.5, '#14181f');
+    grad.addColorStop(1, '#090b0f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle steel wall paneling grid
+    const tile = 96;
+    ctx.strokeStyle = this.palette.plateLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = tile; x < width; x += tile) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, height);
+    }
+    for (let y = tile; y < height; y += tile) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(width, y + 0.5);
+    }
+    ctx.stroke();
+
+    // Fine brass blueprint crosshair grid around the center stage
+    ctx.strokeStyle = this.palette.gridLine;
+    ctx.beginPath();
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, height);
+    ctx.moveTo(0, cy);
+    ctx.lineTo(width, cy);
+    ctx.stroke();
+
+    // Corner rivets on wall panels
+    ctx.fillStyle = 'rgba(207, 161, 72, 0.16)';
+    for (let x = tile; x < width; x += tile) {
+      for (let y = tile; y < height; y += tile) {
+        ctx.beginPath();
+        ctx.arc(x - 6, y - 6, 1.5, 0, Math.PI * 2);
+        ctx.arc(x + 6, y + 6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  _drawWorkbenchPipes(ctx, width, height, scale) {
+    const pipeY = height * 0.86;
+    const pipeHeight = Math.max(12, 18 * scale);
+
+    // Horizontal copper conduit bar
+    const copperGrad = ctx.createLinearGradient(0, pipeY, 0, pipeY + pipeHeight);
+    copperGrad.addColorStop(0, '#5a2d12');
+    copperGrad.addColorStop(0.32, '#e08d47');
+    copperGrad.addColorStop(0.6, '#b05a23');
+    copperGrad.addColorStop(1, '#3b1c0a');
+
+    ctx.fillStyle = copperGrad;
+    ctx.fillRect(0, pipeY, width, pipeHeight);
+
+    // Dark steel trim shelf beneath conduit
+    const shelfY = pipeY + pipeHeight;
+    ctx.fillStyle = '#0e1217';
+    ctx.fillRect(0, shelfY, width, height - shelfY);
+
+    // Brass pipe collar clamps
+    const step = Math.max(140, width / 6);
+    for (let x = step * 0.5; x < width; x += step) {
+      const collarW = 14 * Math.max(0.7, scale);
+      const collarGrad = ctx.createLinearGradient(x - collarW / 2, 0, x + collarW / 2, 0);
+      collarGrad.addColorStop(0, '#5e4214');
+      collarGrad.addColorStop(0.5, '#f0cb78');
+      collarGrad.addColorStop(1, '#5e4214');
+      ctx.fillStyle = collarGrad;
+      ctx.fillRect(x - collarW / 2, pipeY - 3, collarW, pipeHeight + 6);
+    }
+  }
+
+  _drawGearTrain(ctx, gears, width, height, scale) {
+    const s = Math.max(0.55, scale);
+    for (const gear of gears) {
+      const x = gear.rx * width;
+      const y = gear.ry * height;
+      const r = gear.radius * s;
+      this._drawGear(ctx, x, y, r, gear.teeth, gear.angle, gear.material);
+    }
+  }
+
+  _drawGear(ctx, cx, cy, outerRadius, teeth, angle, materialName) {
+    const mat = this.palette[materialName] || this.palette.brass;
+    const innerRadius = outerRadius * 0.80;
+    const hubRadius = outerRadius * 0.28;
+    const holeRadius = outerRadius * 0.11;
+    const toothStep = (Math.PI * 2) / teeth;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    // Drop shadow for mechanical depth
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+
+    // Outer toothed profile
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * toothStep;
+      const a1 = a0 + toothStep * 0.20;
+      const a2 = a0 + toothStep * 0.30;
+      const a3 = a0 + toothStep * 0.65;
+      const a4 = a0 + toothStep * 0.75;
+
+      if (i === 0) {
+        ctx.moveTo(Math.cos(a0) * innerRadius, Math.sin(a0) * innerRadius);
+      } else {
+        ctx.lineTo(Math.cos(a0) * innerRadius, Math.sin(a0) * innerRadius);
+      }
+      ctx.lineTo(Math.cos(a1) * innerRadius, Math.sin(a1) * innerRadius);
+      ctx.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
+      ctx.lineTo(Math.cos(a3) * outerRadius, Math.sin(a3) * outerRadius);
+      ctx.lineTo(Math.cos(a4) * innerRadius, Math.sin(a4) * innerRadius);
+    }
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(-outerRadius, -outerRadius, outerRadius, outerRadius);
+    grad.addColorStop(0, mat.light);
+    grad.addColorStop(0.5, mat.mid);
+    grad.addColorStop(1, mat.dark);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = mat.stroke;
+    ctx.stroke();
+
+    // Recessed inner ring
+    ctx.beginPath();
+    ctx.arc(0, 0, innerRadius * 0.76, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10, 12, 16, 0.55)';
+    ctx.fill();
+
+    // Spokes
+    const spokeCount = teeth >= 16 ? 5 : 4;
+    ctx.strokeStyle = mat.mid;
+    ctx.lineWidth = Math.max(4, outerRadius * 0.12);
+    for (let i = 0; i < spokeCount; i++) {
+      const a = (i / spokeCount) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * hubRadius * 0.8, Math.sin(a) * hubRadius * 0.8);
+      ctx.lineTo(Math.cos(a) * innerRadius * 0.82, Math.sin(a) * innerRadius * 0.82);
+      ctx.stroke();
+    }
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(0, 0, hubRadius, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = mat.stroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Axle bore
+    ctx.beginPath();
+    ctx.arc(0, 0, holeRadius, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c0f14';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawOverheadLight(ctx, width, height) {
+    // Warm copper lamp cone from top center
+    const coneGrad = ctx.createRadialGradient(
+      width * 0.5, 0, 10,
+      width * 0.5, height * 0.35, Math.max(width * 0.42, 340)
+    );
+    coneGrad.addColorStop(0, 'rgba(240, 195, 118, 0.16)');
+    coneGrad.addColorStop(0.45, 'rgba(224, 141, 71, 0.06)');
+    coneGrad.addColorStop(1, 'rgba(224, 141, 71, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  _drawKineticBobbin(ctx, bobbin, width, height, scale) {
+    const cx = width * 0.5;
+    const cy = height * 0.48 + bobbin.bobOffset;
+    const s = Math.max(0.75, scale);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Subtle energy/calibration rings around the bobbin
+    const ringRadius = 112 * s;
+    ctx.strokeStyle = `rgba(240, 203, 120, ${0.14 + bobbin.pulse * 0.1})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 10]);
+    ctx.save();
+    ctx.rotate(bobbin.angle * 0.35);
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.setLineDash([]);
+
+    // Tensioned copper thread guides leading to sides
+    ctx.strokeStyle = 'rgba(232, 152, 82, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.24, -18 * s);
+    ctx.quadraticCurveTo(-90 * s, -42 * s, -36 * s, -12 * s);
+    ctx.moveTo(width * 0.24, 18 * s);
+    ctx.quadraticCurveTo(90 * s, 42 * s, 36 * s, 12 * s);
+    ctx.stroke();
+
+    // Vertical machined steel axle
+    const axleW = 14 * s;
+    const axleH = 148 * s;
+    const axleGrad = ctx.createLinearGradient(-axleW / 2, 0, axleW / 2, 0);
+    axleGrad.addColorStop(0, '#2a323c');
+    axleGrad.addColorStop(0.45, '#b6c2cf');
+    axleGrad.addColorStop(1, '#20262e');
+    ctx.fillStyle = axleGrad;
+    ctx.fillRect(-axleW / 2, -axleH / 2, axleW, axleH);
+
+    // Shadow under bobbin body
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 12;
+
+    // Copper-wound core
+    const coreW = 58 * s;
+    const coreH = 74 * s;
+    const coreGrad = ctx.createLinearGradient(-coreW / 2, 0, coreW / 2, 0);
+    coreGrad.addColorStop(0, '#4f220c');
+    coreGrad.addColorStop(0.28, '#e89852');
+    coreGrad.addColorStop(0.55, '#c46e2f');
+    coreGrad.addColorStop(1, '#451d0a');
+    ctx.fillStyle = coreGrad;
+    ctx.fillRect(-coreW / 2, -coreH / 2, coreW, coreH);
+
+    // Animated copper wire windings
+    ctx.shadowColor = 'transparent';
+    const strandCount = 12;
+    const phaseShift = (bobbin.angle * 3) % (coreH / strandCount);
+    ctx.strokeStyle = 'rgba(255, 212, 160, 0.35)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < strandCount; i++) {
+      const y = -coreH / 2 + (i * coreH) / strandCount + phaseShift;
+      if (y > -coreH / 2 + 2 && y < coreH / 2 - 2) {
+        ctx.beginPath();
+        ctx.moveTo(-coreW / 2 + 2, y);
+        ctx.lineTo(coreW / 2 - 2, y);
+        ctx.stroke();
+      }
+    }
+
+    // Top & bottom brass flanges
+    const flangeW = 104 * s;
+    const flangeH = 16 * s;
+    const flangeGrad = ctx.createLinearGradient(-flangeW / 2, 0, flangeW / 2, 0);
+    flangeGrad.addColorStop(0, '#5a3f14');
+    flangeGrad.addColorStop(0.32, '#f5d484');
+    flangeGrad.addColorStop(0.68, '#c4963f');
+    flangeGrad.addColorStop(1, '#4f3610');
+
+    this._drawRoundedRect(ctx, -flangeW / 2, -coreH / 2 - flangeH + 2, flangeW, flangeH, 4 * s, flangeGrad);
+    this._drawRoundedRect(ctx, -flangeW / 2, coreH / 2 - 2, flangeW, flangeH, 4 * s, flangeGrad);
+
+    // Subtle warm glow core
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 90 * s);
+    glow.addColorStop(0, `rgba(240, 180, 92, ${0.14 + bobbin.pulse * 0.08})`);
+    glow.addColorStop(1, 'rgba(240, 180, 92, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 90 * s, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawRoundedRect(ctx, x, y, w, h, r, fillStyle) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 240, 200, 0.32)';
+    ctx.stroke();
+  }
+
+  _drawDustMotes(ctx, motes, width, height) {
+    for (const mote of motes) {
+      const twinkle = 0.5 + 0.5 * Math.sin(mote.twinklePhase);
+      ctx.fillStyle = `rgba(240, 203, 120, ${mote.alpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(mote.x * width, mote.y * height, mote.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawVignette(ctx, width, height) {
+    const vig = ctx.createRadialGradient(
+      width * 0.5, height * 0.5, Math.min(width, height) * 0.34,
+      width * 0.5, height * 0.5, Math.max(width, height) * 0.75
+    );
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.62)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+  }
+}

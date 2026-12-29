@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kinetic Bobbin — Mechanical Workshop</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <!-- Main Responsive Canvas -->
+    <div id="canvas-container" class="canvas-container" aria-label="Kinetic Bobbin Game Viewport">
+      <canvas id="game-canvas" role="img" aria-label="Dark mechanical workshop featuring the Kinetic Bobbin"></canvas>
+    </div>
+
+    <!-- Subtle Workshop HUD Overlay (Phase 01) -->
+    <header id="hud-top" class="hud hud-top" aria-hidden="true">
+      <div class="hud-plate hud-brand">
+        <span class="rivet"></span>
+        <span class="hud-title">KINETIC BOBBIN</span>
+        <span class="hud-phase">PHASE 01</span>
+        <span class="rivet"></span>
+      </div>
+      <div class="hud-plate hud-telemetry" id="hud-telemetry">
+        <span class="telemetry-item">STATE <strong id="hud-state">LOADING</strong></span>
+        <span class="telemetry-sep"></span>
+        <span class="telemetry-item">FPS <strong id="hud-fps">60</strong></span>
+        <span class="telemetry-sep"></span>
+        <span class="telemetry-item">DT <strong id="hud-dt">16.7ms</strong></span>
+      </div>
+    </header>
+
+    <footer id="hud-bottom" class="hud hud-bottom" aria-hidden="true">
+      <div class="hud-plate hud-hint">
+        <span class="status-led" id="status-led"></span>
+        <span id="hud-status-text">Initializing Workshop Drive...</span>
+      </div>
+    </footer>
+
+    <!-- Professional Loading Screen Overlay -->
+    <div id="loading-screen" class="loading-screen" role="dialog" aria-modal="true" aria-labelledby="loading-title">
+      <div class="loading-backdrop-grid"></div>
+      <div class="loading-vignette"></div>
+
+      <div class="loading-card">
+        <span class="corner-bolt corner-tl"></span>
+        <span class="corner-bolt corner-tr"></span>
+        <span class="corner-bolt corner-bl"></span>
+        <span class="corner-bolt corner-br"></span>
+
+        <!-- Mechanical Bobbin & Gear Emblem (Pure CSS/SVG, zero external deps) -->
+        <div class="emblem" aria-hidden="true">
+          <svg class="emblem-gear emblem-gear-left" viewBox="0 0 100 100">
+            <path d="M44,4 L56,4 L58,15 C62,16 66,18 69,20 L79,14 L87,22 L81,32 C83,35 85,39 86,43 L96,45 L96,57 L86,59 C85,63 83,67 81,70 L87,80 L79,88 L69,82 C66,84 62,86 58,87 L56,96 L44,96 L42,87 C38,86 34,84 31,82 L21,88 L13,80 L19,70 C17,67 15,63 14,59 L4,57 L4,45 L14,43 C15,39 17,35 19,32 L13,22 L21,14 L31,20 C34,18 38,16 42,15 Z M50,32 A18,18 0 1,0 50,68 A18,18 0 1,0 50,32 Z" />
+          </svg>
+          <svg class="emblem-gear emblem-gear-right" viewBox="0 0 100 100">
+            <path d="M44,4 L56,4 L58,15 C62,16 66,18 69,20 L79,14 L87,22 L81,32 C83,35 85,39 86,43 L96,45 L96,57 L86,59 C85,63 83,67 81,70 L87,80 L79,88 L69,82 C66,84 62,86 58,87 L56,96 L44,96 L42,87 C38,86 34,84 31,82 L21,88 L13,80 L19,70 C17,67 15,63 14,59 L4,57 L4,45 L14,43 C15,39 17,35 19,32 L13,22 L21,14 L31,20 C34,18 38,16 42,15 Z M50,34 A16,16 0 1,0 50,66 A16,16 0 1,0 50,34 Z" />
+          </svg>
+          <div class="emblem-bobbin">
+            <div class="bobbin-flange bobbin-flange-top"></div>
+            <div class="bobbin-core"></div>
+            <div class="bobbin-flange bobbin-flange-bottom"></div>
+          </div>
+        </div>
+
+        <p class="loading-kicker">PRECISION 2D ACTION PUZZLE</p>
+        <h1 id="loading-title" class="loading-title">
+          <span class="title-kinetic">KINETIC</span>
+          <span class="title-bobbin">BOBBIN</span>
+        </h1>
+        <p class="loading-subtitle">Dark Mechanical Workshop &bull; Phase 01</p>
+
+        <!-- Progress Gauge -->
+        <div class="progress-wrapper">
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
+            <div class="progress-fill" id="loading-bar-fill"></div>
+            <div class="progress-sheen"></div>
+          </div>
+          <div class="progress-meta">
+            <span id="loading-step-label">Calibrating brass gear train...</span>
+            <span id="loading-percent">0%</span>
+          </div>
+        </div>
+
+        <button id="enter-workshop-btn" class="enter-btn" type="button" disabled>
+          <span>ENTER WORKSHOP</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
