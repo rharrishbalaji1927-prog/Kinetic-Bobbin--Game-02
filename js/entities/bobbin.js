@@ -193,12 +193,14 @@ export class Bobbin {
    * @param {number} canvasHeight
    * @param {object} [overlayState] Optional Phase 02 HUD/energy ring state
    */
-  render(ctx, canvasWidth, canvasHeight, overlayState = null) {
+  render(ctx, canvasWidth, canvasHeight, overlayState = null, threadState = null) {
     const { x: cx, y: cy, scale: s } = this.getTransform(canvasWidth, canvasHeight);
     const dim = this.config.dimensions;
     const col = this.config.colors;
 
-    const coreW = dim.coreWidth * s;
+    // Slight visual spool fullness scaling from thread winding ratio
+    const fullness = threadState ? threadState.windingRatio : 0;
+    const coreW = (dim.coreWidth + fullness * 14) * s;
     const coreH = dim.coreHeight * s;
     const halfCoreH = coreH * 0.5;
     const fRx = dim.flangeRadiusX * s;
@@ -245,7 +247,7 @@ export class Bobbin {
     this._drawCrankArm(ctx, 0, -halfCoreH, fRx, fRy, col, s);
 
     // 8. Direction arrow arc & speed gauge feedback
-    this._drawRotationFeedback(ctx, fRx, halfCoreH + fThick, col, s, overlayState);
+    this._drawRotationFeedback(ctx, fRx, halfCoreH + fThick, col, s, overlayState, threadState);
 
     // 9. Optional Phase 02 gameplay energy arc (preserved cleanly)
     if (overlayState && (overlayState.phase === 'PLAYING' || overlayState.phase === 'PAUSE' || overlayState.phase === 'WIN' || overlayState.phase === 'LOSE')) {
@@ -302,7 +304,7 @@ export class Bobbin {
     ctx.lineCap = 'butt';
   }
 
-  _drawRotationFeedback(ctx, fRx, bottomY, col, s, overlayState) {
+  _drawRotationFeedback(ctx, fRx, bottomY, col, s, overlayState, threadState = null) {
     const isVisiblePhase = !overlayState || overlayState.phase === 'PLAYING' || overlayState.phase === 'PAUSE';
     if (!isVisiblePhase) return;
 
@@ -361,6 +363,14 @@ export class Bobbin {
     ctx.fillStyle = 'rgba(236, 229, 216, 0.88)';
     ctx.textAlign = 'center';
     ctx.fillText(`${dirLabel}  •  ${rpm} RPM`, 0, barY + barH + 14 * s);
+
+    // Compact thread tracking readout when ThreadSystem state is provided
+    if (threadState) {
+      const rem = threadState.remainingLength.toFixed(1);
+      const ten = Math.round(threadState.tension * 100);
+      ctx.fillStyle = 'rgba(232, 152, 82, 0.88)';
+      ctx.fillText(`THREAD ${rem}m  •  TENSION ${ten}%`, 0, barY + barH + 29 * s);
+    }
   }
 
   _drawAxleSegment(ctx, x, y, w, h, col) {

@@ -3,6 +3,7 @@ import { GameLoop } from './gameLoop.js';
 import { GamePhase, GameState } from './gameState.js';
 import { InputManager } from './inputManager.js';
 import { LevelManager } from './levelManager.js';
+import { ThreadSystem } from './threadSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { GAME_CONFIG, LOADING_STEPS } from '../config/constants.js';
@@ -20,6 +21,7 @@ export class Game {
     this.inputManager = new InputManager(dom.canvas);
     this.levelManager = new LevelManager();
     this.bobbin = new Bobbin();
+    this.threadSystem = new ThreadSystem();
     this.renderer = new Renderer(this.canvasManager);
 
     this.hudUpdateTimer = 0;
@@ -43,11 +45,13 @@ export class Game {
     // Level change listener
     this.levelManager.onLevelChange((level) => {
       this.state.applyLevelConfig(level);
+      this.threadSystem.init({ maxLength: level.targetEnergy });
       this._updateLevelHUD();
     });
 
     // Apply initial level config
     this.state.applyLevelConfig(this.levelManager.currentLevel);
+    this.threadSystem.init({ maxLength: this.levelManager.currentLevel.targetEnergy });
 
     // Consistent Space control across every state
     this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());
@@ -220,11 +224,12 @@ export class Game {
       }
     }
 
-    // Update level transitions, simulation state, and bobbin rotational physics
+    // Update level transitions, simulation state, bobbin rotational physics, and thread tracking
     this.levelManager.update(dt);
     this.state.update(dt);
     if (this.state.phase !== GamePhase.PAUSE) {
       this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
+      this.threadSystem.update(this.bobbin, dt);
     }
 
     // Check Win / Lose conditions while PLAYING
@@ -240,7 +245,7 @@ export class Game {
   }
 
   _render(dt) {
-    this.renderer.render(this.state, this.levelManager.transitionAlpha, this.bobbin);
+    this.renderer.render(this.state, this.levelManager.transitionAlpha, this.bobbin, this.threadSystem.getState());
 
     // Throttle DOM telemetry updates to ~10 Hz
     this.hudUpdateTimer += dt;
