@@ -6,6 +6,7 @@ import { LevelManager } from './levelManager.js';
 import { ThreadSystem } from './threadSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
+import { getPatternById } from '../config/patterns.js';
 import { GAME_CONFIG, LOADING_STEPS } from '../config/constants.js';
 
 /**
@@ -45,13 +46,13 @@ export class Game {
     // Level change listener
     this.levelManager.onLevelChange((level) => {
       this.state.applyLevelConfig(level);
-      this.threadSystem.init({ maxLength: level.targetEnergy });
+      this.threadSystem.setPattern(getPatternById(level.patternId));
       this._updateLevelHUD();
     });
 
     // Apply initial level config
     this.state.applyLevelConfig(this.levelManager.currentLevel);
-    this.threadSystem.init({ maxLength: this.levelManager.currentLevel.targetEnergy });
+    this.threadSystem.setPattern(getPatternById(this.levelManager.currentLevel.patternId));
 
     // Consistent Space control across every state
     this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());
@@ -232,9 +233,9 @@ export class Game {
       this.threadSystem.update(this.bobbin, dt);
     }
 
-    // Check Win / Lose conditions while PLAYING
+    // Check Win / Lose conditions while PLAYING (connected to actual thread & pattern completion)
     if (this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning) {
-      if (this.state.energy >= this.state.targetEnergy) {
+      if (this.threadSystem.isPatternComplete || this.state.energy >= this.state.targetEnergy) {
         this.state.setPhase(GamePhase.WIN);
       } else if (this.state.timeRemaining <= 0) {
         this.state.setPhase(GamePhase.LOSE);

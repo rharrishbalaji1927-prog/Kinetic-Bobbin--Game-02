@@ -41,6 +41,9 @@ export class Renderer {
     this._drawWorkbenchPipes(ctx, width, height, scale);
     this._drawGearTrain(ctx, state.gears, width, height, scale);
     this._drawOverheadLight(ctx, width, height);
+    if (threadState && threadState.pattern && state.phase !== 'LOADING' && state.phase !== 'READY' && state.phase !== 'MENU') {
+      this._drawSeamPatternGuide(ctx, width, height, scale, threadState);
+    }
     if (bobbinEntity) {
       bobbinEntity.render(ctx, width, height, state, threadState);
     } else {
@@ -227,6 +230,68 @@ export class Renderer {
     ctx.arc(0, 0, holeRadius, 0, Math.PI * 2);
     ctx.fillStyle = '#0c0f14';
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawSeamPatternGuide(ctx, width, height, scale, threadState) {
+    const pattern = threadState.pattern;
+    if (!pattern) return;
+
+    const s = Math.max(0.7, scale);
+    const total = Math.max(1, pattern.stitches);
+    const done = threadState.completedStitches || 0;
+    const stripW = Math.min(width * 0.62, 480 * s);
+    const x0 = (width - stripW) * 0.5;
+    const y0 = Math.max(92, height * 0.22);
+    const step = stripW / total;
+
+    ctx.save();
+
+    // Subtle backing plate for the seam guide
+    ctx.fillStyle = 'rgba(12, 16, 22, 0.72)';
+    ctx.fillRect(x0 - 18 * s, y0 - 24 * s, stripW + 36 * s, 48 * s);
+    ctx.strokeStyle = 'rgba(207, 161, 72, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0 - 18 * s, y0 - 24 * s, stripW + 36 * s, 48 * s);
+
+    // Draw each stitch segment
+    for (let i = 0; i < total; i++) {
+      const sx = x0 + i * step;
+      const ex = sx + step * 0.78;
+      const isDone = i < done;
+
+      ctx.strokeStyle = isDone ? (pattern.accentColor || '#f0cb78') : 'rgba(143, 155, 168, 0.28)';
+      ctx.lineWidth = isDone ? 2.8 * s : 1.6 * s;
+      ctx.setLineDash(isDone ? [] : [3 * s, 3 * s]);
+
+      ctx.beginPath();
+      if (pattern.guideStyle === 'zigzag' || pattern.guideStyle === 'chevron') {
+        const amp = 8 * s;
+        ctx.moveTo(sx, y0 + (i % 2 === 0 ? amp : -amp));
+        ctx.lineTo(ex, y0 + (i % 2 === 0 ? -amp : amp));
+      } else if (pattern.guideStyle === 'cross') {
+        const amp = 7 * s;
+        ctx.moveTo(sx, y0 - amp);
+        ctx.lineTo(ex, y0 + amp);
+        ctx.moveTo(sx, y0 + amp);
+        ctx.lineTo(ex, y0 - amp);
+      } else {
+        ctx.moveTo(sx, y0);
+        ctx.lineTo(ex, y0);
+      }
+      ctx.stroke();
+    }
+
+    ctx.setLineDash([]);
+    ctx.font = `600 ${Math.round(11 * s)}px Consolas, "Courier New", monospace`;
+    ctx.fillStyle = 'rgba(236, 229, 216, 0.85)';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      `PATTERN: ${pattern.name.toUpperCase()}  •  ${done}/${total} STITCHES`,
+      width * 0.5,
+      y0 - 30 * s
+    );
 
     ctx.restore();
   }

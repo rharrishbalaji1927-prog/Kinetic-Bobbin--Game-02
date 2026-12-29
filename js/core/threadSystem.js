@@ -26,7 +26,20 @@ export class ThreadSystem {
    */
   constructor(customConfig = {}) {
     this.config = { ...DEFAULT_THREAD_CONFIG };
+    this.pattern = null;
     this.init(customConfig);
+  }
+
+  /**
+   * Attaches a configurable seam pattern whose requiredThread drives completion.
+   * @param {object} pattern
+   */
+  setPattern(pattern) {
+    this.pattern = pattern || null;
+    if (this.pattern && typeof this.pattern.requiredThread === 'number') {
+      this.config.maxLength = this.pattern.requiredThread;
+    }
+    this.reset();
   }
 
   /**
@@ -52,6 +65,12 @@ export class ThreadSystem {
     this.tension = this.config.minTension;
     this.threadMomentum = 0;
     this.lastDeltaWound = 0;
+
+    // Seam pattern progress tracking
+    this.patternProgress = 0;
+    this.completedStitches = 0;
+    this.totalStitches = this.pattern ? this.pattern.stitches : 0;
+    this.isPatternComplete = false;
   }
 
   /**
@@ -76,6 +95,14 @@ export class ThreadSystem {
     this.woundAmount = nextWound;
     this.remainingLength = Math.max(0, cfg.maxLength - this.woundAmount);
     this.windingRatio = cfg.maxLength > 0 ? this.woundAmount / cfg.maxLength : 0;
+
+    // Update seam pattern completion directly from actual thread winding
+    if (this.pattern) {
+      this.totalStitches = this.pattern.stitches;
+      this.patternProgress = Math.max(0, Math.min(1, this.woundAmount / Math.max(1, this.pattern.requiredThread)));
+      this.completedStitches = Math.floor(this.patternProgress * this.totalStitches);
+      this.isPatternComplete = this.patternProgress >= 1;
+    }
 
     // Smoothly track thread momentum from bobbin rotational velocity
     const targetMomentum = angularVel * cfg.windRate * cfg.momentumFactor;
@@ -105,6 +132,11 @@ export class ThreadSystem {
       tension: this.tension,
       threadMomentum: this.threadMomentum,
       lastDeltaWound: this.lastDeltaWound,
+      pattern: this.pattern,
+      patternProgress: this.patternProgress,
+      completedStitches: this.completedStitches,
+      totalStitches: this.totalStitches,
+      isPatternComplete: this.isPatternComplete,
     };
   }
 }
