@@ -6,6 +6,7 @@ import { LevelManager } from './levelManager.js';
 import { ThreadSystem } from './threadSystem.js';
 import { WindSystem } from './windSystem.js';
 import { MirrorSystem } from './mirrorSystem.js';
+import { TutorialSystem } from './tutorialSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { getPatternById } from '../config/patterns.js';
@@ -27,6 +28,7 @@ export class Game {
     this.threadSystem = new ThreadSystem();
     this.windSystem = new WindSystem();
     this.mirrorSystem = new MirrorSystem();
+    this.tutorialSystem = new TutorialSystem();
     this.renderer = new Renderer(this.canvasManager);
 
     this.hudUpdateTimer = 0;
@@ -76,10 +78,22 @@ export class Game {
 
     // Interactive mirror 45-degree rotation hotkeys during PLAYING
     this.inputManager.onKeyPress('KeyQ', () => {
-      if (this.state.phase === GamePhase.PLAYING) this.mirrorSystem.rotateMirror('left');
+      if (this.state.phase === GamePhase.PLAYING) {
+        this.mirrorSystem.rotateMirror('left');
+        this.tutorialSystem.notifyMirrorActivated();
+      }
     });
     this.inputManager.onKeyPress('KeyE', () => {
-      if (this.state.phase === GamePhase.PLAYING) this.mirrorSystem.rotateMirror('right');
+      if (this.state.phase === GamePhase.PLAYING) {
+        this.mirrorSystem.rotateMirror('right');
+        this.tutorialSystem.notifyMirrorActivated();
+      }
+    });
+
+    // Skip tutorial button
+    this.dom.tutorialSkipBtn?.addEventListener('click', () => {
+      this.tutorialSystem.skip();
+      this._updateTutorialUI();
     });
 
     // DOM button bindings
@@ -244,6 +258,8 @@ export class Game {
         );
         if (!hitMirror) {
           this.state.triggerBobbinPulse();
+        } else {
+          this.tutorialSystem.notifyMirrorActivated();
         }
       }
     }
@@ -258,6 +274,13 @@ export class Game {
       }
       this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
       this.threadSystem.update(this.bobbin, dt, this.mirrorSystem.getEfficiencyMultiplier());
+      if (this.state.phase === GamePhase.PLAYING) {
+        this.tutorialSystem.update(dt, {
+          bobbin: this.bobbin,
+          threadState: this.threadSystem.getState(),
+          windState: this.windSystem.getState(),
+        });
+      }
     }
 
     // Check Win / Lose conditions while PLAYING (connected to actual thread & pattern completion)
@@ -289,7 +312,19 @@ export class Game {
       this.dom.hudFps.textContent = String(Math.round(this.gameLoop.fps));
       this.dom.hudDt.textContent = `${this.gameLoop.rawDtMs.toFixed(1)}ms`;
       this._updateLevelHUD();
+      this._updateTutorialUI();
     }
+  }
+
+  _updateTutorialUI() {
+    const step = this.state.phase === GamePhase.PLAYING ? this.tutorialSystem.currentStep : null;
+    this.dom.tutorialBanner?.classList.toggle('is-visible', Boolean(step));
+    if (step) {
+      if (this.dom.tutorialTitle) this.dom.tutorialTitle.textContent = step.title;
+      if (this.dom.tutorialKeys) this.dom.tutorialKeys.textContent = step.keys;
+      if (this.dom.tutorialBody) this.dom.tutorialBody.textContent = step.body;
+    }
+    this.dom.hudThreadItem?.classList.toggle('is-highlight', Boolean(step && step.highlight === 'hud-thread'));
   }
 
   _updateLevelHUD() {

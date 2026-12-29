@@ -48,6 +48,13 @@ function init() {
     loseOverlay: document.getElementById('lose-overlay'),
     loseRetryBtn: document.getElementById('lose-retry-btn'),
     loseMenuBtn: document.getElementById('lose-menu-btn'),
+
+    // Tutorial banner
+    tutorialBanner: document.getElementById('tutorial-banner'),
+    tutorialTitle: document.getElementById('tutorial-title'),
+    tutorialKeys: document.getElementById('tutorial-keys'),
+    tutorialBody: document.getElementById('tutorial-body'),
+    tutorialSkipBtn: document.getElementById('tutorial-skip-btn'),
   };
 
   const game = new Game(dom);
