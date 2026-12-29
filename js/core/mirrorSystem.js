@@ -53,7 +53,9 @@ export class MirrorSystem {
 
   _syncAlignment() {
     for (const m of this.mirrors) {
-      m.isAligned = (m.angleDeg % 180) === (m.targetAngleDeg % 180);
+      const a = ((m.angleDeg % 180) + 180) % 180;
+      const t = ((m.targetAngleDeg % 180) + 180) % 180;
+      m.isAligned = a === t;
     }
   }
 
