@@ -445,6 +445,18 @@ export class Game {
         ? 'WORKSHOP MASTERED'
         : `LEVEL 0${this.state.levelId} COMPLETE`;
     }
+    if (this.dom.winNextPreview) {
+      const nextLvl = !this.levelManager.isLastLevel
+        ? this.levelManager.levels[this.levelManager.currentIndex + 1]
+        : null;
+      this.dom.winNextPreview.style.display = nextLvl ? 'block' : 'none';
+      if (nextLvl) {
+        this.dom.winNextPreview.style.setProperty('--preview-accent', nextLvl.accentColor || '#f0cb78');
+        if (this.dom.winNextName) this.dom.winNextName.textContent = `0${nextLvl.id} • ${nextLvl.name}`;
+        if (this.dom.winNextBadge) this.dom.winNextBadge.textContent = nextLvl.difficulty || nextLvl.identity || 'NEXT';
+        if (this.dom.winNextSub) this.dom.winNextSub.textContent = nextLvl.subtitle || '';
+      }
+    }
     if (this.dom.winNextBtn) {
       this.dom.winNextBtn.textContent = this.levelManager.isLastLevel
         ? 'RETURN TO MENU'

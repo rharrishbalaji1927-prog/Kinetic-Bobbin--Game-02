@@ -43,6 +43,10 @@ function init() {
 
     winOverlay: document.getElementById('win-overlay'),
     winTitle: document.getElementById('win-title'),
+    winNextPreview: document.getElementById('win-next-preview'),
+    winNextName: document.getElementById('win-next-name'),
+    winNextBadge: document.getElementById('win-next-badge'),
+    winNextSub: document.getElementById('win-next-sub'),
     winNextBtn: document.getElementById('win-next-btn'),
     winMenuBtn: document.getElementById('win-menu-btn'),
 
