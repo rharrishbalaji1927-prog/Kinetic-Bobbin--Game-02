@@ -4,6 +4,7 @@ import { GamePhase, GameState } from './gameState.js';
 import { InputManager } from './inputManager.js';
 import { LevelManager } from './levelManager.js';
 import { Renderer } from '../render/renderer.js';
+import { Bobbin } from '../entities/bobbin.js';
 import { GAME_CONFIG, LOADING_STEPS } from '../config/constants.js';
 
 /**
@@ -18,6 +19,7 @@ export class Game {
     this.canvasManager = new CanvasManager(dom.canvas, dom.container);
     this.inputManager = new InputManager(dom.canvas);
     this.levelManager = new LevelManager();
+    this.bobbin = new Bobbin();
     this.renderer = new Renderer(this.canvasManager);
 
     this.hudUpdateTimer = 0;
@@ -194,9 +196,12 @@ export class Game {
       this.state.triggerBobbinPulse();
     }
 
-    // Update level transitions & simulation state
+    // Update level transitions, simulation state, and dedicated bobbin idle rotation
     this.levelManager.update(dt);
     this.state.update(dt);
+    if (this.state.phase !== GamePhase.PAUSE) {
+      this.bobbin.update(dt);
+    }
 
     // Check Win / Lose conditions while PLAYING
     if (this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning) {
@@ -211,7 +216,7 @@ export class Game {
   }
 
   _render(dt) {
-    this.renderer.render(this.state, this.levelManager.transitionAlpha);
+    this.renderer.render(this.state, this.levelManager.transitionAlpha, this.bobbin);
 
     // Throttle DOM telemetry updates to ~10 Hz
     this.hudUpdateTimer += dt;

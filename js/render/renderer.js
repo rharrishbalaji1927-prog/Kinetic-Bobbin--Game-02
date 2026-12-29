@@ -25,8 +25,9 @@ export class Renderer {
    * Renders a complete frame.
    * @param {import('../core/gameState.js').GameState} state
    * @param {number} [transitionAlpha=0]
+   * @param {import('../entities/bobbin.js').Bobbin} [bobbinEntity=null]
    */
-  render(state, transitionAlpha = 0) {
+  render(state, transitionAlpha = 0, bobbinEntity = null) {
     const ctx = this.canvasManager.ctx;
     const width = this.canvasManager.width;
     const height = this.canvasManager.height;
@@ -39,7 +40,11 @@ export class Renderer {
     this._drawWorkbenchPipes(ctx, width, height, scale);
     this._drawGearTrain(ctx, state.gears, width, height, scale);
     this._drawOverheadLight(ctx, width, height);
-    this._drawKineticBobbin(ctx, state.bobbin, width, height, scale, state);
+    if (bobbinEntity) {
+      bobbinEntity.render(ctx, width, height, state);
+    } else {
+      this._drawKineticBobbin(ctx, state.bobbin, width, height, scale, state);
+    }
     this._drawDustMotes(ctx, state.dustMotes, width, height, state.workshopTime);
     this._drawVignette(ctx, width, height);
 
