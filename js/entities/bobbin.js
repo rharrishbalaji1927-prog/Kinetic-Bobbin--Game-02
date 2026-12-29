@@ -241,7 +241,11 @@ export class Bobbin {
     ctx.ellipse(0, halfCoreH + fThick + 22 * s, fRx * 1.12, fRy * 0.72, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Lower steel axle shaft extending to workbench mount
+    // 3–7. Draw spool assembly rotated horizontally on the workbench
+    ctx.save();
+    ctx.rotate(Math.PI * 0.5);
+
+    // 3. Lower steel axle shaft extending to mount
     this._drawAxleSegment(ctx, -aRx, halfCoreH + fThick - 4 * s, aRx * 2, axleLen * 0.24, col);
 
     // 4. Bottom circular metallic flange (side rim + brass top + steel edge)
@@ -259,6 +263,8 @@ export class Bobbin {
 
     // 7b. Attached brass crank arm & handle for clear rotation direction feedback
     this._drawCrankArm(ctx, 0, -halfCoreH, fRx, fRy, col, s);
+
+    ctx.restore();
 
     // 8. Direction arrow arc & speed gauge feedback
     this._drawRotationFeedback(ctx, fRx, halfCoreH + fThick, col, s, overlayState, threadState);

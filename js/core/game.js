@@ -97,23 +97,27 @@ export class Game {
     // Consistent Escape control across every state
     this.inputManager.onKeyPress('Escape', () => this._handleEscapeAction());
 
-    // Interactive mirror 45-degree rotation hotkeys during PLAYING
-    this.inputManager.onKeyPress('KeyQ', () => {
-      if (this.state.phase === GamePhase.PLAYING) {
-        this.audioManager.unlock();
-        this.mirrorSystem.rotateMirror('left');
-        this.audioManager.playMirror(this.mirrorSystem.mirrors[0]?.isAligned);
-        this.tutorialSystem.notifyMirrorActivated();
-      }
-    });
-    this.inputManager.onKeyPress('KeyE', () => {
-      if (this.state.phase === GamePhase.PLAYING) {
-        this.audioManager.unlock();
-        this.mirrorSystem.rotateMirror('right');
-        this.audioManager.playMirror(this.mirrorSystem.mirrors[1]?.isAligned);
-        this.tutorialSystem.notifyMirrorActivated();
-      }
-    });
+    // Interactive mirror 45-degree rotation hotkeys (1, 2, 3, 4) during PLAYING
+    const rotateByIndex = (idx) => {
+      if (this.state.phase !== GamePhase.PLAYING) return;
+      const mirror = this.mirrorSystem.mirrors[idx];
+      if (!mirror) return;
+      this.audioManager.unlock();
+      this.mirrorSystem.rotateMirror(mirror.id);
+      this.audioManager.playMirror(mirror.isAligned);
+      this.particles.emitMirrorSparks(
+        mirror.rx * this.canvasManager.width,
+        mirror.ry * this.canvasManager.height,
+        mirror.isAligned
+      );
+      this.tutorialSystem.notifyMirrorActivated();
+    };
+    this.inputManager.onKeyPress('Digit1', () => rotateByIndex(0));
+    this.inputManager.onKeyPress('Digit2', () => rotateByIndex(1));
+    this.inputManager.onKeyPress('Digit3', () => rotateByIndex(2));
+    this.inputManager.onKeyPress('Digit4', () => rotateByIndex(3));
+    this.inputManager.onKeyPress('KeyQ', () => rotateByIndex(0));
+    this.inputManager.onKeyPress('KeyE', () => rotateByIndex(1));
 
     // Skip tutorial button
     this.dom.tutorialSkipBtn?.addEventListener('click', () => {
