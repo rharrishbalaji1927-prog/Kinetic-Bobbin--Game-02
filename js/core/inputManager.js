@@ -19,6 +19,8 @@ export class InputManager {
     this.pointer = {
       x: 0,
       y: 0,
+      dx: 0,
+      dy: 0,
       isDown: false,
       justPressed: false,
       justReleased: false,
@@ -94,8 +96,12 @@ export class InputManager {
   _updatePointerCoords(event) {
     if (!this.canvas) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.pointer.x = event.clientX - rect.left;
-    this.pointer.y = event.clientY - rect.top;
+    const nextX = event.clientX - rect.left;
+    const nextY = event.clientY - rect.top;
+    this.pointer.dx += nextX - this.pointer.x;
+    this.pointer.dy += nextY - this.pointer.y;
+    this.pointer.x = nextX;
+    this.pointer.y = nextY;
   }
 
   _handlePointerMove(event) {
@@ -151,6 +157,8 @@ export class InputManager {
     this.keysReleased.clear();
     this.pointer.justPressed = false;
     this.pointer.justReleased = false;
+    this.pointer.dx = 0;
+    this.pointer.dy = 0;
   }
 
   resetAll() {

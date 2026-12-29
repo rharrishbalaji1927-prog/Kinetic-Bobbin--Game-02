@@ -187,20 +187,44 @@ export class Game {
       }
     }
 
-    // Mouse/pointer click pulse during PLAYING
-    if (
-      this.state.phase === GamePhase.PLAYING &&
-      this.inputManager.pointer.justPressed &&
-      !this.levelManager.isTransitioning
-    ) {
-      this.state.triggerBobbinPulse();
+    // Keyboard & mouse crank controls during PLAYING
+    const isPlaying = this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning;
+    if (isPlaying) {
+      let crankInput = 0;
+
+      // Keyboard controls: A / ArrowLeft = CCW (-1), D / ArrowRight = CW (+1)
+      if (this.inputManager.isKeyDown('ArrowRight') || this.inputManager.isKeyDown('KeyD')) {
+        crankInput += 1;
+      }
+      if (this.inputManager.isKeyDown('ArrowLeft') || this.inputManager.isKeyDown('KeyA')) {
+        crankInput -= 1;
+      }
+
+      // Mouse drag control: dragging horizontally rotates the crank smoothly
+      if (this.inputManager.pointer.isDown && Math.abs(this.inputManager.pointer.dx) > 0) {
+        crankInput += this.inputManager.pointer.dx * this.bobbin.config.physics.mouseDragSensitivity;
+      }
+
+      if (crankInput !== 0) {
+        this.bobbin.applyInput(crankInput, dt);
+        // Gently feed bobbin energy when actively cranking
+        this.state.energy = Math.min(
+          this.state.targetEnergy,
+          this.state.energy + Math.min(1, Math.abs(crankInput)) * this.state.pulseGain * 0.45 * dt
+        );
+      }
+
+      // Keep single-click pulse responsive
+      if (this.inputManager.pointer.justPressed) {
+        this.state.triggerBobbinPulse();
+      }
     }
 
-    // Update level transitions, simulation state, and dedicated bobbin idle rotation
+    // Update level transitions, simulation state, and bobbin rotational physics
     this.levelManager.update(dt);
     this.state.update(dt);
     if (this.state.phase !== GamePhase.PAUSE) {
-      this.bobbin.update(dt);
+      this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
     }
 
     // Check Win / Lose conditions while PLAYING

@@ -35,10 +35,18 @@ export const DEFAULT_BOBBIN_CONFIG = Object.freeze({
     glow: 'rgba(240, 180, 92, 0.16)',
   },
   animation: {
-    idleRotationSpeed: 0.55, // rad/s — subtle constant idle rotation (no momentum physics)
+    idleRotationSpeed: 0.45, // rad/s — subtle idle rotation when not actively cranked
     idleBobAmplitude: 3.0,   // px subtle breathing lift
     idleBobFrequency: 1.4,   // rad/s
     pulseFrequency: 2.0,     // rad/s
+  },
+  physics: {
+    acceleration: 9.5,       // rad/s² smooth rotational acceleration on input
+    friction: 2.8,           // rad/s² linear friction deceleration when input stops
+    damping: 0.85,           // exponential viscous drag per second
+    maxSpeed: 10.5,          // rad/s maximum rotational speed
+    minStopSpeed: 0.04,      // rad/s threshold to snap cleanly to idle/stop
+    mouseDragSensitivity: 0.09, // converts mouse drag delta (px) to normalized torque
   },
 });
 
@@ -57,10 +65,15 @@ export class Bobbin {
       dimensions: { ...DEFAULT_BOBBIN_CONFIG.dimensions, ...(customConfig.dimensions || {}) },
       colors: { ...DEFAULT_BOBBIN_CONFIG.colors, ...(customConfig.colors || {}) },
       animation: { ...DEFAULT_BOBBIN_CONFIG.animation, ...(customConfig.animation || {}) },
+      physics: { ...DEFAULT_BOBBIN_CONFIG.physics, ...(customConfig.physics || {}) },
     };
 
-    // Simple animation state (subtle idle rotation, no momentum physics)
+    // Rotational momentum & animation state
     this.angle = 0;
+    this.angularVelocity = this.config.animation.idleRotationSpeed;
+    this.direction = 1;      // 1 = CW, -1 = CCW, 0 = stopped
+    this.speedNormalized = 0;
+    this.isCranking = false;
     this.time = 0;
     this.bobOffset = 0;
     this.pulse = 0;
@@ -75,19 +88,87 @@ export class Bobbin {
     if (patch.dimensions) Object.assign(this.config.dimensions, patch.dimensions);
     if (patch.colors) Object.assign(this.config.colors, patch.colors);
     if (patch.animation) Object.assign(this.config.animation, patch.animation);
+    if (patch.physics) Object.assign(this.config.physics, patch.physics);
   }
 
   /**
-   * Advances subtle idle rotation and breathing animation.
-   * Intentionally excludes momentum physics.
+   * Converts player input into smooth rotational acceleration.
+   * @param {number} inputDir Signed normalized input (-1..1, positive = CW)
    * @param {number} dt Delta time in seconds
    */
-  update(dt) {
+  applyInput(inputDir, dt) {
+    if (Math.abs(inputDir) < 0.001) {
+      this.isCranking = false;
+      return;
+    }
+
+    const phys = this.config.physics;
+    const clamped = Math.max(-1, Math.min(1, inputDir));
+    this.isCranking = true;
+    this.angularVelocity += clamped * phys.acceleration * dt;
+
+    // Clamp to configurable maximum rotational speed
+    if (this.angularVelocity > phys.maxSpeed) {
+      this.angularVelocity = phys.maxSpeed;
+    } else if (this.angularVelocity < -phys.maxSpeed) {
+      this.angularVelocity = -phys.maxSpeed;
+    }
+  }
+
+  /**
+   * Advances rotational momentum, graceful friction, and subtle breathing animation.
+   * Uses delta time for frame-rate-independent stability.
+   * @param {number} dt Delta time in seconds
+   * @param {boolean} [isInteractive=false] When false, keeps subtle idle rotation
+   */
+  update(dt, isInteractive = false) {
     const anim = this.config.animation;
+    const phys = this.config.physics;
     this.time += dt;
-    this.angle = (this.angle + anim.idleRotationSpeed * dt) % (Math.PI * 2);
+
+    if (isInteractive) {
+      // Apply graceful friction & exponential damping when player is not actively cranking
+      if (!this.isCranking) {
+        const dragFactor = Math.exp(-phys.damping * dt);
+        this.angularVelocity *= dragFactor;
+
+        if (this.angularVelocity > 0) {
+          this.angularVelocity = Math.max(0, this.angularVelocity - phys.friction * dt);
+        } else if (this.angularVelocity < 0) {
+          this.angularVelocity = Math.min(0, this.angularVelocity + phys.friction * dt);
+        }
+
+        if (Math.abs(this.angularVelocity) < phys.minStopSpeed) {
+          this.angularVelocity = 0;
+        }
+      }
+    } else {
+      // Outside active play, gently ease toward subtle idle rotation
+      const targetIdle = anim.idleRotationSpeed;
+      const blend = 1 - Math.exp(-2.5 * dt);
+      this.angularVelocity += (targetIdle - this.angularVelocity) * blend;
+      this.isCranking = false;
+    }
+
+    // Integrate angle using delta time
+    this.angle = (this.angle + this.angularVelocity * dt) % (Math.PI * 2);
+    if (this.angle < 0) this.angle += Math.PI * 2;
+
+    // Derived feedback metrics
+    if (this.angularVelocity > phys.minStopSpeed) {
+      this.direction = 1;
+    } else if (this.angularVelocity < -phys.minStopSpeed) {
+      this.direction = -1;
+    } else {
+      this.direction = 0;
+    }
+
+    this.speedNormalized = Math.min(1, Math.abs(this.angularVelocity) / Math.max(0.01, phys.maxSpeed));
     this.bobOffset = Math.sin(this.time * anim.idleBobFrequency) * anim.idleBobAmplitude;
     this.pulse = 0.5 + 0.5 * Math.sin(this.time * anim.pulseFrequency);
+
+    // Reset single-frame crank flag until next applyInput call
+    this.isCranking = false;
   }
 
   /**
@@ -160,7 +241,13 @@ export class Bobbin {
     this._drawAxleSegment(ctx, -aRx, -halfCoreH - fThick - axleLen * 0.16, aRx * 2, axleLen * 0.19, col);
     this._drawAxleCap(ctx, 0, -halfCoreH - fThick - axleLen * 0.16, aRx, aRx * 0.42, col);
 
-    // 8. Optional Phase 02 gameplay energy arc (preserved cleanly)
+    // 7b. Attached brass crank arm & handle for clear rotation direction feedback
+    this._drawCrankArm(ctx, 0, -halfCoreH, fRx, fRy, col, s);
+
+    // 8. Direction arrow arc & speed gauge feedback
+    this._drawRotationFeedback(ctx, fRx, halfCoreH + fThick, col, s, overlayState);
+
+    // 9. Optional Phase 02 gameplay energy arc (preserved cleanly)
     if (overlayState && (overlayState.phase === 'PLAYING' || overlayState.phase === 'PAUSE' || overlayState.phase === 'WIN' || overlayState.phase === 'LOSE')) {
       const ratio = Math.max(0, Math.min(1, overlayState.energy / Math.max(1, overlayState.targetEnergy)));
       const arcR = fRx * 1.62;
@@ -182,6 +269,98 @@ export class Bobbin {
     }
 
     ctx.restore();
+  }
+
+  _drawCrankArm(ctx, cx, cy, fRx, fRy, col, s) {
+    const armRx = fRx * 0.88;
+    const armRy = fRy * 0.88;
+    const hx = cx + Math.cos(this.angle) * armRx;
+    const hy = cy + Math.sin(this.angle) * armRy;
+
+    // Brass crank arm from center axle to handle
+    ctx.strokeStyle = col.brassBright;
+    ctx.lineWidth = 5 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 2 * s);
+    ctx.lineTo(hx, hy - 2 * s);
+    ctx.stroke();
+
+    // Vertical copper grip handle rising from the crank end
+    const handleH = 20 * s;
+    ctx.strokeStyle = col.copperBright;
+    ctx.lineWidth = 7 * s;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy - 2 * s);
+    ctx.lineTo(hx, hy - handleH);
+    ctx.stroke();
+
+    ctx.fillStyle = col.steelLight;
+    ctx.beginPath();
+    ctx.arc(hx, hy - handleH, 3.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineCap = 'butt';
+  }
+
+  _drawRotationFeedback(ctx, fRx, bottomY, col, s, overlayState) {
+    const isVisiblePhase = !overlayState || overlayState.phase === 'PLAYING' || overlayState.phase === 'PAUSE';
+    if (!isVisiblePhase) return;
+
+    const dir = this.direction;
+    const speedRatio = this.speedNormalized;
+
+    // Subtle directional arc arrow above the top flange
+    if (dir !== 0 && speedRatio > 0.02) {
+      const arcR = fRx * 1.24;
+      const startA = -Math.PI * 0.72;
+      const endA = -Math.PI * 0.28;
+      ctx.save();
+      ctx.strokeStyle = dir > 0 ? col.brassBright : col.copperBright;
+      ctx.lineWidth = (2 + speedRatio * 2) * s;
+      ctx.globalAlpha = 0.45 + speedRatio * 0.5;
+      ctx.beginPath();
+      ctx.arc(0, -10 * s, arcR, startA, endA);
+      ctx.stroke();
+
+      // Arrowhead indicating CW (right) or CCW (left)
+      const tipA = dir > 0 ? endA : startA;
+      const tx = Math.cos(tipA) * arcR;
+      const ty = -10 * s + Math.sin(tipA) * arcR;
+      const tangent = tipA + (dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+      const ah = 7 * s;
+      ctx.fillStyle = dir > 0 ? col.brassBright : col.copperBright;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - Math.cos(tangent - 0.5) * ah, ty - Math.sin(tangent - 0.5) * ah);
+      ctx.lineTo(tx - Math.cos(tangent + 0.5) * ah, ty - Math.sin(tangent + 0.5) * ah);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Compact speed & direction meter beneath the workbench shadow
+    const barW = Math.max(110, fRx * 1.9);
+    const barH = 6 * s;
+    const barY = bottomY + 40 * s;
+
+    ctx.fillStyle = 'rgba(12, 15, 20, 0.78)';
+    ctx.fillRect(-barW * 0.5, barY, barW, barH);
+    ctx.strokeStyle = 'rgba(207, 161, 72, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-barW * 0.5, barY, barW, barH);
+
+    if (speedRatio > 0.005) {
+      const fillW = barW * speedRatio;
+      ctx.fillStyle = dir > 0 ? col.brassBright : col.copperBright;
+      ctx.fillRect(-barW * 0.5, barY, fillW, barH);
+    }
+
+    const dirLabel = dir > 0 ? 'CW ▶' : dir < 0 ? '◀ CCW' : 'IDLE';
+    const rpm = Math.round((Math.abs(this.angularVelocity) * 60) / (Math.PI * 2));
+    ctx.font = `600 ${Math.round(11 * s)}px Consolas, "Courier New", monospace`;
+    ctx.fillStyle = 'rgba(236, 229, 216, 0.88)';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${dirLabel}  •  ${rpm} RPM`, 0, barY + barH + 14 * s);
   }
 
   _drawAxleSegment(ctx, x, y, w, h, col) {
