@@ -1,3 +1,5 @@
+import { getEnvironmentByLevel } from '../config/environments.js';
+
 /**
  * Renderer
  * Draws the dark mechanical workshop environment, interlocking copper/brass/steel
@@ -37,11 +39,12 @@ export class Renderer {
     if (width <= 0 || height <= 0) return;
 
     const scale = Math.min(width / 1280, height / 720, 1.25);
+    const env = getEnvironmentByLevel(state.levelId);
 
-    this._drawBackground(ctx, width, height);
+    this._drawBackground(ctx, width, height, env);
     this._drawWorkbenchPipes(ctx, width, height, scale);
     this._drawGearTrain(ctx, state.gears, width, height, scale);
-    this._drawOverheadLight(ctx, width, height);
+    this._drawOverheadLight(ctx, width, height, env);
     if (windState && state.phase === 'PLAYING') {
       this._drawWindOverlay(ctx, width, height, scale, windState, state.workshopTime);
     }
@@ -81,20 +84,20 @@ export class Renderer {
     }
   }
 
-  _drawBackground(ctx, width, height) {
+  _drawBackground(ctx, width, height, env) {
     const grad = ctx.createRadialGradient(
       width * 0.5, height * 0.36, 20,
       width * 0.5, height * 0.5, Math.max(width, height) * 0.78
     );
-    grad.addColorStop(0, '#232832');
-    grad.addColorStop(0.5, '#14181f');
-    grad.addColorStop(1, '#090b0f');
+    grad.addColorStop(0, env ? env.bgCenter : '#232832');
+    grad.addColorStop(0.5, env ? env.bgMid : '#14181f');
+    grad.addColorStop(1, env ? env.bgEdge : '#090b0f');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle steel wall paneling grid
     const tile = 96;
-    ctx.strokeStyle = this.palette.plateLine;
+    ctx.strokeStyle = env ? env.plateLine : this.palette.plateLine;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = tile; x < width; x += tile) {
@@ -107,8 +110,8 @@ export class Renderer {
     }
     ctx.stroke();
 
-    // Fine brass blueprint crosshair grid around the center stage
-    ctx.strokeStyle = this.palette.gridLine;
+    // Fine blueprint crosshair grid around the center stage
+    ctx.strokeStyle = env ? env.gridLine : this.palette.gridLine;
     ctx.beginPath();
     const cx = width * 0.5;
     const cy = height * 0.5;
@@ -438,15 +441,15 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawOverheadLight(ctx, width, height) {
-    // Warm copper lamp cone from top center
+  _drawOverheadLight(ctx, width, height, env) {
+    // Environment-tinted overhead workshop lamp cone from top center
     const coneGrad = ctx.createRadialGradient(
       width * 0.5, 0, 10,
-      width * 0.5, height * 0.35, Math.max(width * 0.42, 340)
+      width * 0.5, height * 0.38, Math.max(width * 0.45, 360)
     );
-    coneGrad.addColorStop(0, 'rgba(240, 195, 118, 0.16)');
-    coneGrad.addColorStop(0.45, 'rgba(224, 141, 71, 0.06)');
-    coneGrad.addColorStop(1, 'rgba(224, 141, 71, 0)');
+    coneGrad.addColorStop(0, env ? env.lampCore : 'rgba(240, 195, 118, 0.16)');
+    coneGrad.addColorStop(0.45, env ? env.lampMid : 'rgba(224, 141, 71, 0.06)');
+    coneGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = coneGrad;
     ctx.fillRect(0, 0, width, height);
   }
