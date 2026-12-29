@@ -1,0 +1,101 @@
+/**
+ * MirrorSystem
+ * Manages interactive brass-framed workshop mirrors that rotate in exact
+ * 45-degree increments per activation. Mirror alignment acts as a switch
+ * controlling thread winding efficiency and seam pattern progress.
+ */
+export class MirrorSystem {
+  constructor() {
+    this.mirrors = [];
+    this.reset();
+  }
+
+  reset() {
+    this.mirrors = [
+      {
+        id: 'left',
+        keyHint: 'Q',
+        rx: 0.24,
+        ry: 0.56,
+        radius: 30,
+        angleDeg: 0,
+        targetAngleDeg: 45,
+        isAligned: false,
+      },
+      {
+        id: 'right',
+        keyHint: 'E',
+        rx: 0.76,
+        ry: 0.56,
+        radius: 30,
+        angleDeg: 90,
+        targetAngleDeg: 135,
+        isAligned: false,
+      },
+    ];
+    this._syncAlignment();
+  }
+
+  /**
+   * Rotates the specified mirror by exactly +45 degrees.
+   * @param {string} id 'left' | 'right'
+   */
+  rotateMirror(id) {
+    const mirror = this.mirrors.find((m) => m.id === id);
+    if (!mirror) return false;
+    mirror.angleDeg = (mirror.angleDeg + 45) % 360;
+    this._syncAlignment();
+    return true;
+  }
+
+  /**
+   * Hit-tests a canvas click in CSS pixels and rotates the clicked mirror by 45°.
+   * @returns {boolean} True if a mirror was clicked
+   */
+  handlePointerClick(px, py, width, height) {
+    for (const m of this.mirrors) {
+      const mx = m.rx * width;
+      const my = m.ry * height;
+      const dist = Math.hypot(px - mx, py - my);
+      if (dist <= m.radius + 14) {
+        this.rotateMirror(m.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _syncAlignment() {
+    for (const m of this.mirrors) {
+      m.isAligned = (m.angleDeg % 180) === (m.targetAngleDeg % 180);
+    }
+  }
+
+  get alignedCount() {
+    return this.mirrors.reduce((acc, m) => acc + (m.isAligned ? 1 : 0), 0);
+  }
+
+  get allAligned() {
+    return this.mirrors.length > 0 && this.alignedCount === this.mirrors.length;
+  }
+
+  /**
+   * Returns a winding efficiency multiplier based on mirror switch alignment.
+   * Misaligned mirrors restrict thread flow; aligned mirrors unlock full speed.
+   */
+  getEfficiencyMultiplier() {
+    if (this.mirrors.length === 0) return 1.0;
+    const ratio = this.alignedCount / this.mirrors.length;
+    return 0.4 + ratio * 0.6; // 0.4 (none) -> 0.7 (one) -> 1.0 (all)
+  }
+
+  getState() {
+    return {
+      mirrors: this.mirrors,
+      alignedCount: this.alignedCount,
+      totalCount: this.mirrors.length,
+      allAligned: this.allAligned,
+      efficiency: this.getEfficiencyMultiplier(),
+    };
+  }
+}

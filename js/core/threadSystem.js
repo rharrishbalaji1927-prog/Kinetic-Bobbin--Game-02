@@ -89,8 +89,9 @@ export class ThreadSystem {
    * Advances thread winding, tension, and momentum from the bobbin's current motion.
    * @param {import('../entities/bobbin.js').Bobbin} bobbin
    * @param {number} dt Delta time in seconds
+   * @param {number} [efficiencyMultiplier=1.0] Mirror alignment switch multiplier
    */
-  update(bobbin, dt) {
+  update(bobbin, dt, efficiencyMultiplier = 1.0) {
     if (!bobbin || dt <= 0) return;
 
     const cfg = this.config;
@@ -99,7 +100,7 @@ export class ThreadSystem {
 
     // Positive rotation winds thread; negative rotation unwinds thread
     const rawDelta = deltaAngle >= 0
-      ? deltaAngle * cfg.windRate
+      ? deltaAngle * cfg.windRate * efficiencyMultiplier
       : deltaAngle * cfg.unwindRate;
 
     const nextWound = Math.max(0, Math.min(cfg.maxLength, this.woundAmount + rawDelta));

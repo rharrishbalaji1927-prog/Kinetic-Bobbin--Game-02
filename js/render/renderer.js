@@ -29,7 +29,7 @@ export class Renderer {
    * @param {object} [threadState=null]
    * @param {object} [windState=null]
    */
-  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null, windState = null) {
+  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null, windState = null, mirrorState = null) {
     const ctx = this.canvasManager.ctx;
     const width = this.canvasManager.width;
     const height = this.canvasManager.height;
@@ -44,6 +44,9 @@ export class Renderer {
     this._drawOverheadLight(ctx, width, height);
     if (windState && state.phase === 'PLAYING') {
       this._drawWindOverlay(ctx, width, height, scale, windState, state.workshopTime);
+    }
+    if (mirrorState && state.phase === 'PLAYING') {
+      this._drawMirrors(ctx, width, height, scale, mirrorState);
     }
     if (threadState && threadState.pattern && state.phase !== 'LOADING' && state.phase !== 'READY' && state.phase !== 'MENU') {
       this._drawSeamPatternGuide(ctx, width, height, scale, threadState);
@@ -314,6 +317,57 @@ export class Renderer {
     );
 
     ctx.restore();
+  }
+
+  _drawMirrors(ctx, width, height, scale, mirrorState) {
+    const s = Math.max(0.7, scale);
+    const bobbinX = width * 0.5;
+    const bobbinY = height * 0.68;
+
+    for (const m of mirrorState.mirrors) {
+      const mx = m.rx * width;
+      const my = m.ry * height;
+      const r = m.radius * s;
+
+      ctx.save();
+
+      // Draw luminous beam to bobbin when mirror is aligned
+      if (m.isAligned) {
+        ctx.strokeStyle = 'rgba(240, 203, 120, 0.48)';
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(bobbinX, bobbinY);
+        ctx.stroke();
+      }
+
+      // Outer brass housing ring
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(14, 18, 24, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = 2.5 * s;
+      ctx.strokeStyle = m.isAligned ? '#7ee2a0' : '#c4963f';
+      ctx.stroke();
+
+      // Rotating mirror bar (exact 45-degree increments)
+      ctx.translate(mx, my);
+      ctx.rotate((m.angleDeg * Math.PI) / 180);
+      ctx.strokeStyle = m.isAligned ? '#e6fff0' : '#9cc2e5';
+      ctx.lineWidth = 6 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, 0);
+      ctx.lineTo(r * 0.72, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Key hint & angle readout beneath mirror
+      ctx.font = `600 ${Math.round(10.5 * s)}px Consolas, "Courier New", monospace`;
+      ctx.fillStyle = m.isAligned ? '#7ee2a0' : 'rgba(236, 229, 216, 0.8)';
+      ctx.textAlign = 'center';
+      ctx.fillText(`[${m.keyHint}] ${m.angleDeg}°`, mx, my + r + 16 * s);
+    }
   }
 
   _drawWindOverlay(ctx, width, height, scale, windState, workshopTime) {

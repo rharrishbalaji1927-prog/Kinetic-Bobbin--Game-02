@@ -5,6 +5,7 @@ import { InputManager } from './inputManager.js';
 import { LevelManager } from './levelManager.js';
 import { ThreadSystem } from './threadSystem.js';
 import { WindSystem } from './windSystem.js';
+import { MirrorSystem } from './mirrorSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { getPatternById } from '../config/patterns.js';
@@ -25,6 +26,7 @@ export class Game {
     this.bobbin = new Bobbin();
     this.threadSystem = new ThreadSystem();
     this.windSystem = new WindSystem();
+    this.mirrorSystem = new MirrorSystem();
     this.renderer = new Renderer(this.canvasManager);
 
     this.hudUpdateTimer = 0;
@@ -50,6 +52,7 @@ export class Game {
       this.state.applyLevelConfig(level);
       this.threadSystem.setPattern(getPatternById(level.patternId));
       this.windSystem.init(level.wind || {});
+      this.mirrorSystem.reset();
       this._updateLevelHUD();
     });
 
@@ -70,6 +73,14 @@ export class Game {
 
     // Consistent Escape control across every state
     this.inputManager.onKeyPress('Escape', () => this._handleEscapeAction());
+
+    // Interactive mirror 45-degree rotation hotkeys during PLAYING
+    this.inputManager.onKeyPress('KeyQ', () => {
+      if (this.state.phase === GamePhase.PLAYING) this.mirrorSystem.rotateMirror('left');
+    });
+    this.inputManager.onKeyPress('KeyE', () => {
+      if (this.state.phase === GamePhase.PLAYING) this.mirrorSystem.rotateMirror('right');
+    });
 
     // DOM button bindings
     this.dom.enterBtn?.addEventListener('click', () => {
@@ -223,9 +234,17 @@ export class Game {
         );
       }
 
-      // Keep single-click pulse responsive
+      // Click hits a mirror to rotate it 45°; otherwise pulses the bobbin
       if (this.inputManager.pointer.justPressed) {
-        this.state.triggerBobbinPulse();
+        const hitMirror = this.mirrorSystem.handlePointerClick(
+          this.inputManager.pointer.x,
+          this.inputManager.pointer.y,
+          this.canvasManager.width,
+          this.canvasManager.height
+        );
+        if (!hitMirror) {
+          this.state.triggerBobbinPulse();
+        }
       }
     }
 
@@ -238,7 +257,7 @@ export class Game {
         this.bobbin.applyExternalTorque(this.windSystem.force, dt);
       }
       this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
-      this.threadSystem.update(this.bobbin, dt);
+      this.threadSystem.update(this.bobbin, dt, this.mirrorSystem.getEfficiencyMultiplier());
     }
 
     // Check Win / Lose conditions while PLAYING (connected to actual thread & pattern completion)
@@ -259,7 +278,8 @@ export class Game {
       this.levelManager.transitionAlpha,
       this.bobbin,
       this.threadSystem.getState(),
-      this.windSystem.getState()
+      this.windSystem.getState(),
+      this.mirrorSystem.getState()
     );
 
     // Throttle DOM telemetry updates to ~10 Hz
