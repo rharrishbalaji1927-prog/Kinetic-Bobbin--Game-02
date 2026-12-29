@@ -52,16 +52,22 @@ export class Game {
     // Level change listener
     this.levelManager.onLevelChange((level) => {
       this.state.applyLevelConfig(level);
+      this.bobbin.configure({ physics: { maxSpeed: level.maxSpeed || 10.5 } });
       this.threadSystem.setPattern(getPatternById(level.patternId));
+      this.threadSystem.init({ spoolCapacity: level.spoolCapacity || 130 });
       this.windSystem.init(level.wind || {});
-      this.mirrorSystem.reset();
+      this.mirrorSystem.reset(level.mirrorCount || 2);
       this._updateLevelHUD();
     });
 
     // Apply initial level config
-    this.state.applyLevelConfig(this.levelManager.currentLevel);
-    this.threadSystem.setPattern(getPatternById(this.levelManager.currentLevel.patternId));
-    this.windSystem.init(this.levelManager.currentLevel.wind || {});
+    const initLvl = this.levelManager.currentLevel;
+    this.state.applyLevelConfig(initLvl);
+    this.bobbin.configure({ physics: { maxSpeed: initLvl.maxSpeed || 10.5 } });
+    this.threadSystem.setPattern(getPatternById(initLvl.patternId));
+    this.threadSystem.init({ spoolCapacity: initLvl.spoolCapacity || 130 });
+    this.windSystem.init(initLvl.wind || {});
+    this.mirrorSystem.reset(initLvl.mirrorCount || 2);
 
     // Consistent Space control across every state
     this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());

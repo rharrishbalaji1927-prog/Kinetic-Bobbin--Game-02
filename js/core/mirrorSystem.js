@@ -10,29 +10,15 @@ export class MirrorSystem {
     this.reset();
   }
 
-  reset() {
-    this.mirrors = [
-      {
-        id: 'left',
-        keyHint: 'Q',
-        rx: 0.24,
-        ry: 0.56,
-        radius: 30,
-        angleDeg: 0,
-        targetAngleDeg: 45,
-        isAligned: false,
-      },
-      {
-        id: 'right',
-        keyHint: 'E',
-        rx: 0.76,
-        ry: 0.56,
-        radius: 30,
-        angleDeg: 90,
-        targetAngleDeg: 135,
-        isAligned: false,
-      },
+  reset(count = 2) {
+    const presets = [
+      { id: 'left', keyHint: 'Q', rx: 0.24, ry: 0.56, radius: 28, angleDeg: 0, targetAngleDeg: 45 },
+      { id: 'right', keyHint: 'E', rx: 0.76, ry: 0.56, radius: 28, angleDeg: 90, targetAngleDeg: 135 },
+      { id: 'top-left', keyHint: 'Q', rx: 0.30, ry: 0.38, radius: 24, angleDeg: 180, targetAngleDeg: 45 },
+      { id: 'top-right', keyHint: 'E', rx: 0.70, ry: 0.38, radius: 24, angleDeg: 270, targetAngleDeg: 135 },
     ];
+    const clamped = Math.max(1, Math.min(presets.length, count));
+    this.mirrors = presets.slice(0, clamped).map((m) => ({ ...m, isAligned: false }));
     this._syncAlignment();
   }
 
