@@ -4,6 +4,7 @@ import { GamePhase, GameState } from './gameState.js';
 import { InputManager } from './inputManager.js';
 import { LevelManager } from './levelManager.js';
 import { ThreadSystem } from './threadSystem.js';
+import { WindSystem } from './windSystem.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { getPatternById } from '../config/patterns.js';
@@ -23,6 +24,7 @@ export class Game {
     this.levelManager = new LevelManager();
     this.bobbin = new Bobbin();
     this.threadSystem = new ThreadSystem();
+    this.windSystem = new WindSystem();
     this.renderer = new Renderer(this.canvasManager);
 
     this.hudUpdateTimer = 0;
@@ -47,12 +49,14 @@ export class Game {
     this.levelManager.onLevelChange((level) => {
       this.state.applyLevelConfig(level);
       this.threadSystem.setPattern(getPatternById(level.patternId));
+      this.windSystem.init(level.wind || {});
       this._updateLevelHUD();
     });
 
     // Apply initial level config
     this.state.applyLevelConfig(this.levelManager.currentLevel);
     this.threadSystem.setPattern(getPatternById(this.levelManager.currentLevel.patternId));
+    this.windSystem.init(this.levelManager.currentLevel.wind || {});
 
     // Consistent Space control across every state
     this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());
@@ -225,10 +229,14 @@ export class Game {
       }
     }
 
-    // Update level transitions, simulation state, bobbin rotational physics, and thread tracking
+    // Update level transitions, simulation state, wind gusts, bobbin physics, and thread tracking
     this.levelManager.update(dt);
     this.state.update(dt);
     if (this.state.phase !== GamePhase.PAUSE) {
+      if (this.state.phase === GamePhase.PLAYING) {
+        this.windSystem.update(dt);
+        this.bobbin.applyExternalTorque(this.windSystem.force, dt);
+      }
       this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
       this.threadSystem.update(this.bobbin, dt);
     }
@@ -246,7 +254,13 @@ export class Game {
   }
 
   _render(dt) {
-    this.renderer.render(this.state, this.levelManager.transitionAlpha, this.bobbin, this.threadSystem.getState());
+    this.renderer.render(
+      this.state,
+      this.levelManager.transitionAlpha,
+      this.bobbin,
+      this.threadSystem.getState(),
+      this.windSystem.getState()
+    );
 
     // Throttle DOM telemetry updates to ~10 Hz
     this.hudUpdateTimer += dt;

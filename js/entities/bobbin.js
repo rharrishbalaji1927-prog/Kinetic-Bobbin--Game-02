@@ -116,6 +116,20 @@ export class Bobbin {
   }
 
   /**
+   * Applies external rotational torque (e.g. from dynamic wind gusts) to bobbin momentum.
+   * @param {number} torque Signed angular acceleration in rad/s²
+   * @param {number} dt Delta time in seconds
+   */
+  applyExternalTorque(torque, dt) {
+    if (Math.abs(torque) < 0.001 || dt <= 0) return;
+    const phys = this.config.physics;
+    this.angularVelocity = Math.max(
+      -phys.maxSpeed,
+      Math.min(phys.maxSpeed, this.angularVelocity + torque * dt)
+    );
+  }
+
+  /**
    * Advances rotational momentum, graceful friction, and subtle breathing animation.
    * Uses delta time for frame-rate-independent stability.
    * @param {number} dt Delta time in seconds

@@ -17,6 +17,7 @@ export const LEVELS = Object.freeze([
     pulseGain: 22,
     accentColor: '#e89852',
     transitionDuration: 0.55,
+    wind: Object.freeze({ maxStrength: 1.6, lullDuration: 5.5, warningDuration: 2.0, gustDuration: 2.4 }),
   }),
   Object.freeze({
     id: 2,
@@ -30,6 +31,7 @@ export const LEVELS = Object.freeze([
     pulseGain: 20,
     accentColor: '#f0cb78',
     transitionDuration: 0.55,
+    wind: Object.freeze({ maxStrength: 2.2, lullDuration: 4.5, warningDuration: 1.8, gustDuration: 2.8 }),
   }),
   Object.freeze({
     id: 3,
@@ -43,6 +45,7 @@ export const LEVELS = Object.freeze([
     pulseGain: 18,
     accentColor: '#9aa6b5',
     transitionDuration: 0.65,
+    wind: Object.freeze({ maxStrength: 2.8, lullDuration: 3.8, warningDuration: 1.6, gustDuration: 3.0 }),
   }),
   Object.freeze({
     id: 4,
@@ -56,6 +59,7 @@ export const LEVELS = Object.freeze([
     pulseGain: 17,
     accentColor: '#e07b42',
     transitionDuration: 0.65,
+    wind: Object.freeze({ maxStrength: 3.4, lullDuration: 3.2, warningDuration: 1.5, gustDuration: 3.2 }),
   }),
   Object.freeze({
     id: 5,
@@ -69,5 +73,6 @@ export const LEVELS = Object.freeze([
     pulseGain: 16,
     accentColor: '#f5d484',
     transitionDuration: 0.75,
+    wind: Object.freeze({ maxStrength: 4.0, lullDuration: 2.8, warningDuration: 1.3, gustDuration: 3.5 }),
   }),
 ]);

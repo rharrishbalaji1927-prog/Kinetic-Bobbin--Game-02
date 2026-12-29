@@ -27,8 +27,9 @@ export class Renderer {
    * @param {number} [transitionAlpha=0]
    * @param {import('../entities/bobbin.js').Bobbin} [bobbinEntity=null]
    * @param {object} [threadState=null]
+   * @param {object} [windState=null]
    */
-  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null) {
+  render(state, transitionAlpha = 0, bobbinEntity = null, threadState = null, windState = null) {
     const ctx = this.canvasManager.ctx;
     const width = this.canvasManager.width;
     const height = this.canvasManager.height;
@@ -41,6 +42,9 @@ export class Renderer {
     this._drawWorkbenchPipes(ctx, width, height, scale);
     this._drawGearTrain(ctx, state.gears, width, height, scale);
     this._drawOverheadLight(ctx, width, height);
+    if (windState && state.phase === 'PLAYING') {
+      this._drawWindOverlay(ctx, width, height, scale, windState, state.workshopTime);
+    }
     if (threadState && threadState.pattern && state.phase !== 'LOADING' && state.phase !== 'READY' && state.phase !== 'MENU') {
       this._drawSeamPatternGuide(ctx, width, height, scale, threadState);
     }
@@ -309,6 +313,74 @@ export class Renderer {
       y0 - 30 * s
     );
 
+    ctx.restore();
+  }
+
+  _drawWindOverlay(ctx, width, height, scale, windState, workshopTime) {
+    const s = Math.max(0.7, scale);
+    const norm = windState.normalizedStrength || 0;
+
+    // Draw drifting wind streaks across the workshop
+    if (norm > 0.05 && windState.streaks) {
+      ctx.save();
+      ctx.strokeStyle = windState.isGusting
+        ? `rgba(240, 203, 120, ${0.14 + norm * 0.28})`
+        : `rgba(154, 166, 181, ${0.08 + norm * 0.14})`;
+      ctx.lineWidth = (1.2 + norm * 1.4) * s;
+      for (const st of windState.streaks) {
+        const sx = st.x * width;
+        const sy = st.y * height;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + windState.direction * st.len * s * (0.4 + norm * 0.8), sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Compact wind direction, strength & warning badge (top-right area under HUD)
+    const boxW = 166 * s;
+    const boxH = 44 * s;
+    const bx = width - boxW - 20;
+    const by = 64;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(12, 16, 22, 0.8)';
+    ctx.fillRect(bx, by, boxW, boxH);
+    const borderPulse = windState.isWarning
+      ? `rgba(240, 175, 65, ${0.55 + 0.45 * Math.sin(workshopTime * 10)})`
+      : windState.isGusting
+        ? 'rgba(232, 152, 82, 0.8)'
+        : 'rgba(207, 161, 72, 0.28)';
+    ctx.strokeStyle = borderPulse;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    const arrow = windState.direction > 0 ? '▶' : '◀';
+    const label = windState.isWarning
+      ? `GUST WARNING ${arrow}`
+      : windState.isGusting
+        ? `WIND GUST ${arrow}`
+        : `WIND LULL`;
+
+    ctx.font = `600 ${Math.round(10.5 * s)}px Consolas, "Courier New", monospace`;
+    ctx.fillStyle = windState.isWarning
+      ? '#f0cb78'
+      : windState.isGusting
+        ? '#e89852'
+        : 'rgba(168, 159, 145, 0.85)';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, bx + 10 * s, by + 16 * s);
+
+    // Strength meter bar
+    const barX = bx + 10 * s;
+    const barY = by + 26 * s;
+    const barW = boxW - 20 * s;
+    const barH = 6 * s;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = windState.isGusting ? '#e89852' : '#f0cb78';
+    ctx.fillRect(barX, barY, barW * norm, barH);
     ctx.restore();
   }
 
