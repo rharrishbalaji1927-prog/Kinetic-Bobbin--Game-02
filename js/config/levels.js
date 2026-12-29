@@ -1,0 +1,68 @@
+/**
+ * Configurable Level Definitions
+ * Each level defines its target energy, time limit, gear speed multiplier,
+ * decay rate, and visual accent.
+ */
+
+export const LEVELS = Object.freeze([
+  Object.freeze({
+    id: 1,
+    name: 'Copper Winding',
+    subtitle: 'Steady the primary spool',
+    targetEnergy: 100,
+    timeLimit: 30,
+    gearSpeedMultiplier: 1.0,
+    energyDecay: 3.0,
+    pulseGain: 22,
+    accentColor: '#e89852',
+    transitionDuration: 0.55,
+  }),
+  Object.freeze({
+    id: 2,
+    name: 'Brass Tension',
+    subtitle: 'Balance the idler train',
+    targetEnergy: 100,
+    timeLimit: 25,
+    gearSpeedMultiplier: 1.35,
+    energyDecay: 5.5,
+    pulseGain: 20,
+    accentColor: '#f0cb78',
+    transitionDuration: 0.55,
+  }),
+  Object.freeze({
+    id: 3,
+    name: 'Iron Flywheel',
+    subtitle: 'Sustain high torque output',
+    targetEnergy: 100,
+    timeLimit: 22,
+    gearSpeedMultiplier: 1.75,
+    energyDecay: 7.5,
+    pulseGain: 18,
+    accentColor: '#9aa6b5',
+    transitionDuration: 0.65,
+  }),
+  Object.freeze({
+    id: 4,
+    name: 'Thermal Conduit',
+    subtitle: 'Overdrive the copper core',
+    targetEnergy: 100,
+    timeLimit: 20,
+    gearSpeedMultiplier: 2.1,
+    energyDecay: 9.5,
+    pulseGain: 17,
+    accentColor: '#e07b42',
+    transitionDuration: 0.65,
+  }),
+  Object.freeze({
+    id: 5,
+    name: 'Grand Escapement',
+    subtitle: 'Master the workshop drive',
+    targetEnergy: 100,
+    timeLimit: 18,
+    gearSpeedMultiplier: 2.5,
+    energyDecay: 11.5,
+    pulseGain: 16,
+    accentColor: '#f5d484',
+    transitionDuration: 0.75,
+  }),
+]);

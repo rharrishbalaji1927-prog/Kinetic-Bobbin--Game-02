@@ -24,8 +24,9 @@ export class Renderer {
   /**
    * Renders a complete frame.
    * @param {import('../core/gameState.js').GameState} state
+   * @param {number} [transitionAlpha=0]
    */
-  render(state) {
+  render(state, transitionAlpha = 0) {
     const ctx = this.canvasManager.ctx;
     const width = this.canvasManager.width;
     const height = this.canvasManager.height;
@@ -38,9 +39,14 @@ export class Renderer {
     this._drawWorkbenchPipes(ctx, width, height, scale);
     this._drawGearTrain(ctx, state.gears, width, height, scale);
     this._drawOverheadLight(ctx, width, height);
-    this._drawKineticBobbin(ctx, state.bobbin, width, height, scale);
+    this._drawKineticBobbin(ctx, state.bobbin, width, height, scale, state);
     this._drawDustMotes(ctx, state.dustMotes, width, height, state.workshopTime);
     this._drawVignette(ctx, width, height);
+
+    if (transitionAlpha > 0) {
+      ctx.fillStyle = `rgba(7, 9, 12, ${Math.min(1, transitionAlpha)})`;
+      ctx.fillRect(0, 0, width, height);
+    }
   }
 
   _drawBackground(ctx, width, height) {
@@ -232,7 +238,7 @@ export class Renderer {
     ctx.fillRect(0, 0, width, height);
   }
 
-  _drawKineticBobbin(ctx, bobbin, width, height, scale) {
+  _drawKineticBobbin(ctx, bobbin, width, height, scale, state) {
     const cx = width * 0.5;
     const cy = height * 0.48 + bobbin.bobOffset;
     const s = Math.max(0.75, scale);
@@ -252,6 +258,41 @@ export class Renderer {
     ctx.stroke();
     ctx.restore();
     ctx.setLineDash([]);
+
+    // Active gameplay energy progress arc around the bobbin
+    if (state && (state.phase === 'PLAYING' || state.phase === 'PAUSE' || state.phase === 'WIN' || state.phase === 'LOSE')) {
+      const ratio = Math.max(0, Math.min(1, state.energy / Math.max(1, state.targetEnergy)));
+      const arcR = 128 * s;
+
+      // Track
+      ctx.strokeStyle = 'rgba(207, 161, 72, 0.18)';
+      ctx.lineWidth = 5 * s;
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Filled arc
+      if (ratio > 0) {
+        ctx.strokeStyle = state.accentColor || '#e89852';
+        ctx.lineWidth = 5 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, arcR, -Math.PI * 0.5, -Math.PI * 0.5 + ratio * Math.PI * 2);
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+    }
+
+    // Subtle impulse flash halo when winding with Space/Click
+    if (bobbin.impulseFlash > 0) {
+      const flashGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 130 * s);
+      flashGrad.addColorStop(0, `rgba(245, 212, 132, ${0.28 * bobbin.impulseFlash})`);
+      flashGrad.addColorStop(1, 'rgba(245, 212, 132, 0)');
+      ctx.fillStyle = flashGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 130 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Tensioned copper thread guides leading to sides
     ctx.strokeStyle = 'rgba(232, 152, 82, 0.45)';

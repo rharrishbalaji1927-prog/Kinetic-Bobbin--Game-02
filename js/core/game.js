@@ -1,0 +1,297 @@
+import { CanvasManager } from './canvasManager.js';
+import { GameLoop } from './gameLoop.js';
+import { GamePhase, GameState } from './gameState.js';
+import { InputManager } from './inputManager.js';
+import { LevelManager } from './levelManager.js';
+import { Renderer } from '../render/renderer.js';
+import { GAME_CONFIG, LOADING_STEPS } from '../config/constants.js';
+
+/**
+ * Central Game Module
+ * Coordinates CanvasManager, GameLoop, GameState, InputManager, LevelManager,
+ * Renderer, and all UI overlays with consistent Space & Escape controls.
+ */
+export class Game {
+  constructor(dom) {
+    this.dom = dom;
+    this.state = new GameState();
+    this.canvasManager = new CanvasManager(dom.canvas, dom.container);
+    this.inputManager = new InputManager(dom.canvas);
+    this.levelManager = new LevelManager();
+    this.renderer = new Renderer(this.canvasManager);
+
+    this.hudUpdateTimer = 0;
+
+    this.gameLoop = new GameLoop({
+      fixedStep: GAME_CONFIG.FIXED_STEP,
+      maxDelta: GAME_CONFIG.MAX_DELTA,
+      onUpdate: (dt) => this._update(dt),
+      onRender: (dt) => this._render(dt),
+    });
+
+    this._bindEvents();
+    this._syncUIWithPhase(this.state.phase);
+    this._renderLevelList();
+  }
+
+  _bindEvents() {
+    // Phase change listener
+    this.state.onPhaseChange((phase) => this._syncUIWithPhase(phase));
+
+    // Level change listener
+    this.levelManager.onLevelChange((level) => {
+      this.state.applyLevelConfig(level);
+      this._updateLevelHUD();
+    });
+
+    // Apply initial level config
+    this.state.applyLevelConfig(this.levelManager.currentLevel);
+
+    // Consistent Space control across every state
+    this.inputManager.onKeyPress('Space', () => this._handleSpaceAction());
+
+    // Consistent Enter control for confirm/start
+    this.inputManager.onKeyPress('Enter', () => {
+      if (this.state.phase !== GamePhase.PLAYING) {
+        this._handleSpaceAction();
+      }
+    });
+
+    // Consistent Escape control across every state
+    this.inputManager.onKeyPress('Escape', () => this._handleEscapeAction());
+
+    // DOM button bindings
+    this.dom.enterBtn?.addEventListener('click', () => {
+      if (this.state.phase === GamePhase.READY) {
+        this.state.setPhase(GamePhase.MENU);
+      }
+    });
+
+    this.dom.menuPlayBtn?.addEventListener('click', () => this.startLevel(this.levelManager.currentIndex));
+    this.dom.pauseResumeBtn?.addEventListener('click', () => this.resumeGame());
+    this.dom.pauseRestartBtn?.addEventListener('click', () => this.restartCurrentLevel());
+    this.dom.pauseMenuBtn?.addEventListener('click', () => this.returnToMenu());
+
+    this.dom.winNextBtn?.addEventListener('click', () => this.advanceToNextLevel());
+    this.dom.winMenuBtn?.addEventListener('click', () => this.returnToMenu());
+
+    this.dom.loseRetryBtn?.addEventListener('click', () => this.restartCurrentLevel());
+    this.dom.loseMenuBtn?.addEventListener('click', () => this.returnToMenu());
+
+    // Pause loop safely when browser tab is hidden
+    document.addEventListener('visibilitychange', () => {
+      this.gameLoop.setPaused(document.hidden);
+    });
+  }
+
+  _handleSpaceAction() {
+    switch (this.state.phase) {
+      case GamePhase.READY:
+        this.state.setPhase(GamePhase.MENU);
+        break;
+      case GamePhase.MENU:
+        this.startLevel(this.levelManager.currentIndex);
+        break;
+      case GamePhase.PLAYING:
+        if (!this.levelManager.isTransitioning) {
+          this.state.triggerBobbinPulse();
+        }
+        break;
+      case GamePhase.PAUSE:
+        this.resumeGame();
+        break;
+      case GamePhase.WIN:
+        this.advanceToNextLevel();
+        break;
+      case GamePhase.LOSE:
+        this.restartCurrentLevel();
+        break;
+      default:
+        break;
+    }
+  }
+
+  _handleEscapeAction() {
+    switch (this.state.phase) {
+      case GamePhase.PLAYING:
+        this.state.setPhase(GamePhase.PAUSE);
+        break;
+      case GamePhase.PAUSE:
+        this.resumeGame();
+        break;
+      case GamePhase.WIN:
+      case GamePhase.LOSE:
+        this.returnToMenu();
+        break;
+      default:
+        break;
+    }
+  }
+
+  startLevel(index = 0) {
+    this.levelManager.transitionToLevel(index, () => {
+      this.state.setPhase(GamePhase.PLAYING);
+    });
+  }
+
+  resumeGame() {
+    if (this.state.phase === GamePhase.PAUSE) {
+      this.state.setPhase(GamePhase.PLAYING);
+    }
+  }
+
+  restartCurrentLevel() {
+    this.levelManager.restartLevel(() => {
+      this.state.setPhase(GamePhase.PLAYING);
+    });
+  }
+
+  advanceToNextLevel() {
+    if (this.levelManager.isLastLevel) {
+      this.levelManager.transitionToLevel(0, () => {
+        this.state.setPhase(GamePhase.MENU);
+      });
+    } else {
+      this.levelManager.nextLevel(() => {
+        this.state.setPhase(GamePhase.PLAYING);
+      });
+    }
+  }
+
+  returnToMenu() {
+    this.state.setPhase(GamePhase.MENU);
+  }
+
+  _update(dt) {
+    // Handle loading progress during LOADING phase
+    if (this.state.phase === GamePhase.LOADING) {
+      this.state.loadingProgress = Math.min(1, this.state.loadingProgress + dt * GAME_CONFIG.LOADING_SPEED);
+      const pct = Math.round(this.state.loadingProgress * 100);
+      this.dom.loadingBarFill.style.width = `${pct}%`;
+      this.dom.loadingPercent.textContent = `${pct}%`;
+      this.dom.loadingProgressBar.setAttribute('aria-valuenow', String(pct));
+
+      for (let i = LOADING_STEPS.length - 1; i >= 0; i--) {
+        if (this.state.loadingProgress >= LOADING_STEPS[i].at) {
+          this.dom.loadingStepLabel.textContent = LOADING_STEPS[i].text;
+          break;
+        }
+      }
+
+      if (this.state.loadingProgress >= 1) {
+        this.state.setPhase(GamePhase.READY);
+        this.dom.enterBtn.disabled = false;
+        this.dom.enterBtn.focus();
+      }
+    }
+
+    // Mouse/pointer click pulse during PLAYING
+    if (
+      this.state.phase === GamePhase.PLAYING &&
+      this.inputManager.pointer.justPressed &&
+      !this.levelManager.isTransitioning
+    ) {
+      this.state.triggerBobbinPulse();
+    }
+
+    // Update level transitions & simulation state
+    this.levelManager.update(dt);
+    this.state.update(dt);
+
+    // Check Win / Lose conditions while PLAYING
+    if (this.state.phase === GamePhase.PLAYING && !this.levelManager.isTransitioning) {
+      if (this.state.energy >= this.state.targetEnergy) {
+        this.state.setPhase(GamePhase.WIN);
+      } else if (this.state.timeRemaining <= 0) {
+        this.state.setPhase(GamePhase.LOSE);
+      }
+    }
+
+    this.inputManager.endFrame();
+  }
+
+  _render(dt) {
+    this.renderer.render(this.state, this.levelManager.transitionAlpha);
+
+    // Throttle DOM telemetry updates to ~10 Hz
+    this.hudUpdateTimer += dt;
+    if (this.hudUpdateTimer >= GAME_CONFIG.HUD_UPDATE_INTERVAL) {
+      this.hudUpdateTimer = 0;
+      this.dom.hudFps.textContent = String(Math.round(this.gameLoop.fps));
+      this.dom.hudDt.textContent = `${this.gameLoop.rawDtMs.toFixed(1)}ms`;
+      this._updateLevelHUD();
+    }
+  }
+
+  _updateLevelHUD() {
+    if (this.dom.hudLevel) {
+      this.dom.hudLevel.textContent = `L${this.state.levelId}`;
+    }
+    if (this.dom.hudTime) {
+      this.dom.hudTime.textContent = `${Math.ceil(this.state.timeRemaining)}s`;
+    }
+  }
+
+  _renderLevelList() {
+    const container = this.dom.menuLevelGrid;
+    if (!container) return;
+    container.innerHTML = '';
+
+    this.levelManager.levels.forEach((level, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-chip';
+      btn.innerHTML = `<span class="level-chip-id">0${level.id}</span><span class="level-chip-name">${level.name}</span>`;
+      btn.addEventListener('click', () => this.startLevel(idx));
+      container.appendChild(btn);
+    });
+  }
+
+  _syncUIWithPhase(phase) {
+    this.dom.hudState.textContent = phase;
+
+    const showLoading = phase === GamePhase.LOADING || phase === GamePhase.READY;
+    this.dom.loadingScreen?.classList.toggle('is-hidden', !showLoading);
+
+    const showHud = !showLoading;
+    this.dom.hudTop?.classList.toggle('is-visible', showHud);
+    this.dom.hudBottom?.classList.toggle('is-visible', showHud);
+
+    this.dom.menuOverlay?.classList.toggle('is-visible', phase === GamePhase.MENU);
+    this.dom.pauseOverlay?.classList.toggle('is-visible', phase === GamePhase.PAUSE);
+    this.dom.winOverlay?.classList.toggle('is-visible', phase === GamePhase.WIN);
+    this.dom.loseOverlay?.classList.toggle('is-visible', phase === GamePhase.LOSE);
+
+    if (this.dom.winTitle) {
+      this.dom.winTitle.textContent = this.levelManager.isLastLevel
+        ? 'WORKSHOP MASTERED'
+        : `LEVEL 0${this.state.levelId} COMPLETE`;
+    }
+    if (this.dom.winNextBtn) {
+      this.dom.winNextBtn.textContent = this.levelManager.isLastLevel
+        ? 'RETURN TO MENU'
+        : 'NEXT LEVEL';
+    }
+
+    if (this.dom.statusLed) {
+      this.dom.statusLed.classList.toggle('is-ready', phase === GamePhase.PLAYING);
+    }
+
+    if (this.dom.statusText) {
+      const hints = {
+        [GamePhase.LOADING]: 'Initializing Workshop Drive...',
+        [GamePhase.READY]: 'Press Space or Enter to continue',
+        [GamePhase.MENU]: 'Select a level or press Space to start',
+        [GamePhase.PLAYING]: `Level 0${this.state.levelId}: ${this.state.levelName} • Space/Click to Wind • Esc to Pause`,
+        [GamePhase.PAUSE]: 'Paused • Esc/Space to Resume',
+        [GamePhase.WIN]: 'Target Reached • Space for Next • Esc for Menu',
+        [GamePhase.LOSE]: 'Time Expired • Space to Retry • Esc for Menu',
+      };
+      this.dom.statusText.textContent = hints[phase] || '';
+    }
+  }
+
+  start() {
+    this.gameLoop.start();
+  }
+}

@@ -1,127 +1,55 @@
-import { CanvasManager } from './core/canvasManager.js';
-import { GameLoop } from './core/gameLoop.js';
-import { GamePhase, GameState } from './core/gameState.js';
-import { Renderer } from './render/renderer.js';
+import { Game } from './core/game.js';
 
 /**
- * Kinetic Bobbin — Phase 01 Entry Point
- * Initializes CanvasManager, GameState, Renderer, GameLoop, and Loading Screen flow.
+ * Kinetic Bobbin — Entry Point
+ * Collects DOM references and boots the central Game module.
  */
 function init() {
-  const canvas = document.getElementById('game-canvas');
-  const container = document.getElementById('canvas-container');
+  const dom = {
+    canvas: document.getElementById('game-canvas'),
+    container: document.getElementById('canvas-container'),
 
-  // Loading screen DOM refs
-  const loadingScreen = document.getElementById('loading-screen');
-  const loadingProgressBar = document.getElementById('loading-progressbar');
-  const loadingBarFill = document.getElementById('loading-bar-fill');
-  const loadingPercent = document.getElementById('loading-percent');
-  const loadingStepLabel = document.getElementById('loading-step-label');
-  const enterBtn = document.getElementById('enter-workshop-btn');
+    // Loading screen
+    loadingScreen: document.getElementById('loading-screen'),
+    loadingProgressBar: document.getElementById('loading-progressbar'),
+    loadingBarFill: document.getElementById('loading-bar-fill'),
+    loadingPercent: document.getElementById('loading-percent'),
+    loadingStepLabel: document.getElementById('loading-step-label'),
+    enterBtn: document.getElementById('enter-workshop-btn'),
 
-  // HUD DOM refs
-  const hudTop = document.getElementById('hud-top');
-  const hudBottom = document.getElementById('hud-bottom');
-  const hudState = document.getElementById('hud-state');
-  const hudFps = document.getElementById('hud-fps');
-  const hudDt = document.getElementById('hud-dt');
-  const statusLed = document.getElementById('status-led');
-  const statusText = document.getElementById('hud-status-text');
+    // HUD
+    hudTop: document.getElementById('hud-top'),
+    hudBottom: document.getElementById('hud-bottom'),
+    hudState: document.getElementById('hud-state'),
+    hudLevel: document.getElementById('hud-level'),
+    hudTime: document.getElementById('hud-time'),
+    hudFps: document.getElementById('hud-fps'),
+    hudDt: document.getElementById('hud-dt'),
+    statusLed: document.getElementById('status-led'),
+    statusText: document.getElementById('hud-status-text'),
 
-  // Instantiate core engine modules
-  const state = new GameState();
-  const canvasManager = new CanvasManager(canvas, container);
-  const renderer = new Renderer(canvasManager);
+    // Phase 02 Overlays
+    menuOverlay: document.getElementById('menu-overlay'),
+    menuLevelGrid: document.getElementById('menu-level-grid'),
+    menuPlayBtn: document.getElementById('menu-play-btn'),
 
-  const loadingSteps = [
-    { at: 0.0, text: 'Calibrating brass gear train...' },
-    { at: 0.35, text: 'Tensioning copper bobbin windings...' },
-    { at: 0.70, text: 'Igniting overhead workshop lamps...' },
-    { at: 1.0, text: 'Workshop ready.' },
-  ];
+    pauseOverlay: document.getElementById('pause-overlay'),
+    pauseResumeBtn: document.getElementById('pause-resume-btn'),
+    pauseRestartBtn: document.getElementById('pause-restart-btn'),
+    pauseMenuBtn: document.getElementById('pause-menu-btn'),
 
-  let hudUpdateTimer = 0;
+    winOverlay: document.getElementById('win-overlay'),
+    winTitle: document.getElementById('win-title'),
+    winNextBtn: document.getElementById('win-next-btn'),
+    winMenuBtn: document.getElementById('win-menu-btn'),
 
-  // Sync HUD with phase changes
-  state.onPhaseChange((phase) => {
-    hudState.textContent = phase;
-    if (phase === GamePhase.ACTIVE) {
-      loadingScreen.classList.add('is-hidden');
-      hudTop.classList.add('is-visible');
-      hudBottom.classList.add('is-visible');
-      statusLed.classList.add('is-ready');
-      statusText.textContent = 'Workshop Online • Canvas & GameLoop Active';
-    }
-  });
+    loseOverlay: document.getElementById('lose-overlay'),
+    loseRetryBtn: document.getElementById('lose-retry-btn'),
+    loseMenuBtn: document.getElementById('lose-menu-btn'),
+  };
 
-  // Initialize stable requestAnimationFrame loop
-  const gameLoop = new GameLoop({
-    fixedStep: 1 / 60,
-    maxDelta: 0.05,
-    onUpdate: (dt) => {
-      // Advance simulated loading sequence while in LOADING phase
-      if (state.phase === GamePhase.LOADING) {
-        state.loadingProgress = Math.min(1, state.loadingProgress + dt * 0.62);
-        const pct = Math.round(state.loadingProgress * 100);
-        loadingBarFill.style.width = `${pct}%`;
-        loadingPercent.textContent = `${pct}%`;
-        loadingProgressBar.setAttribute('aria-valuenow', String(pct));
-
-        for (let i = loadingSteps.length - 1; i >= 0; i--) {
-          if (state.loadingProgress >= loadingSteps[i].at) {
-            loadingStepLabel.textContent = loadingSteps[i].text;
-            break;
-          }
-        }
-
-        if (state.loadingProgress >= 1) {
-          state.setPhase(GamePhase.READY);
-          enterBtn.disabled = false;
-          enterBtn.focus();
-        }
-      }
-
-      // Always animate workshop gears, bobbin, and ambient dust
-      state.update(dt);
-    },
-    onRender: (dt) => {
-      renderer.render(state);
-
-      // Throttle DOM telemetry updates to ~10 Hz
-      hudUpdateTimer += dt;
-      if (hudUpdateTimer >= 0.1) {
-        hudUpdateTimer = 0;
-        hudFps.textContent = String(Math.round(gameLoop.fps));
-        hudDt.textContent = `${gameLoop.rawDtMs.toFixed(1)}ms`;
-      }
-    },
-  });
-
-  // Enter workshop button click
-  enterBtn.addEventListener('click', () => {
-    if (state.phase === GamePhase.READY) {
-      state.setPhase(GamePhase.ACTIVE);
-    }
-  });
-
-  // Keyboard shortcut: Space / Enter to enter workshop once ready
-  window.addEventListener('keydown', (event) => {
-    if (
-      state.phase === GamePhase.READY &&
-      (event.key === 'Enter' || event.key === ' ')
-    ) {
-      event.preventDefault();
-      state.setPhase(GamePhase.ACTIVE);
-    }
-  });
-
-  // Pause/resume safely when tab visibility changes
-  document.addEventListener('visibilitychange', () => {
-    gameLoop.setPaused(document.hidden);
-  });
-
-  // Kick off the loop immediately so the workshop renders behind the loading screen
-  gameLoop.start();
+  const game = new Game(dom);
+  game.start();
 }
 
 if (document.readyState === 'loading') {

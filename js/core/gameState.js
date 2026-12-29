@@ -1,27 +1,36 @@
+import { GamePhase, GAME_CONFIG } from '../config/constants.js';
+
+export { GamePhase };
+
 /**
  * GameState
  * Centralized state machine and workshop simulation data for Kinetic Bobbin.
  */
-export const GamePhase = Object.freeze({
-  LOADING: 'LOADING',
-  READY: 'READY',
-  ACTIVE: 'ACTIVE',
-  PAUSED: 'PAUSED',
-});
-
 export class GameState {
   constructor() {
     this.phase = GamePhase.LOADING;
     this.loadingProgress = 0; // 0 to 1
     this.workshopTime = 0;
 
+    // Gameplay metrics for Phase 02
+    this.levelId = 1;
+    this.levelName = 'Copper Winding';
+    this.energy = 0;
+    this.targetEnergy = 100;
+    this.timeRemaining = 30;
+    this.gearSpeedMultiplier = 1.0;
+    this.energyDecay = GAME_CONFIG.BOBBIN.ENERGY_DECAY_PER_SEC;
+    this.pulseGain = GAME_CONFIG.BOBBIN.PULSE_ENERGY_GAIN;
+    this.accentColor = '#e89852';
+
     // Bobbin centerpiece state
     this.bobbin = {
       angle: 0,
-      angularVelocity: 0.55,
+      angularVelocity: GAME_CONFIG.BOBBIN.BASE_ANGULAR_VELOCITY,
       bobOffset: 0,
       tension: 0.42,
       pulse: 0,
+      impulseFlash: 0,
     };
 
     // Ambient mechanical gear train (angles updated every fixed tick)
@@ -56,6 +65,33 @@ export class GameState {
     return motes;
   }
 
+  applyLevelConfig(level) {
+    this.levelId = level.id;
+    this.levelName = level.name;
+    this.targetEnergy = level.targetEnergy;
+    this.timeRemaining = level.timeLimit;
+    this.gearSpeedMultiplier = level.gearSpeedMultiplier;
+    this.energyDecay = level.energyDecay;
+    this.pulseGain = level.pulseGain;
+    this.accentColor = level.accentColor;
+    this.energy = 0;
+    this.bobbin.angularVelocity = GAME_CONFIG.BOBBIN.BASE_ANGULAR_VELOCITY * level.gearSpeedMultiplier;
+    this.bobbin.impulseFlash = 0;
+  }
+
+  /**
+   * Applies a kinetic pulse to the bobbin (triggered by Space or click during PLAYING).
+   */
+  triggerBobbinPulse() {
+    const { PULSE_IMPULSE, MAX_VELOCITY } = GAME_CONFIG.BOBBIN;
+    this.bobbin.angularVelocity = Math.min(
+      MAX_VELOCITY,
+      this.bobbin.angularVelocity + PULSE_IMPULSE
+    );
+    this.energy = Math.min(this.targetEnergy, this.energy + this.pulseGain);
+    this.bobbin.impulseFlash = 1.0;
+  }
+
   setPhase(nextPhase) {
     if (this.phase === nextPhase) return;
     this.phase = nextPhase;
@@ -73,7 +109,23 @@ export class GameState {
    * Advances simulation state by a fixed delta time (seconds).
    */
   update(dt) {
+    // Pause simulation progression when explicitly paused
+    if (this.phase === GamePhase.PAUSE) return;
+
     this.workshopTime += dt;
+
+    // Smoothly damp bobbin angular velocity back toward baseline
+    const baseVel = GAME_CONFIG.BOBBIN.BASE_ANGULAR_VELOCITY * this.gearSpeedMultiplier;
+    if (this.bobbin.angularVelocity > baseVel) {
+      this.bobbin.angularVelocity = Math.max(
+        baseVel,
+        this.bobbin.angularVelocity * GAME_CONFIG.BOBBIN.VELOCITY_DAMPING
+      );
+    }
+
+    if (this.bobbin.impulseFlash > 0) {
+      this.bobbin.impulseFlash = Math.max(0, this.bobbin.impulseFlash - dt * 2.8);
+    }
 
     // Update bobbin idle kinetics
     this.bobbin.angle += this.bobbin.angularVelocity * dt;
@@ -82,7 +134,13 @@ export class GameState {
 
     // Update gear train
     for (const gear of this.gears) {
-      gear.angle += gear.speed * dt;
+      gear.angle += gear.speed * this.gearSpeedMultiplier * dt;
+    }
+
+    // Active gameplay energy & timer update
+    if (this.phase === GamePhase.PLAYING) {
+      this.energy = Math.max(0, this.energy - this.energyDecay * dt);
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
     }
 
     // Drift dust motes

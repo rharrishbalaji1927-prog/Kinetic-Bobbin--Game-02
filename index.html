@@ -24,6 +24,10 @@
       <div class="hud-plate hud-telemetry" id="hud-telemetry">
         <span class="telemetry-item">STATE <strong id="hud-state">LOADING</strong></span>
         <span class="telemetry-sep"></span>
+        <span class="telemetry-item">LVL <strong id="hud-level">L1</strong></span>
+        <span class="telemetry-sep"></span>
+        <span class="telemetry-item">TIME <strong id="hud-time">30s</strong></span>
+        <span class="telemetry-sep"></span>
         <span class="telemetry-item">FPS <strong id="hud-fps">60</strong></span>
         <span class="telemetry-sep"></span>
         <span class="telemetry-item">DT <strong id="hud-dt">16.7ms</strong></span>
@@ -85,6 +89,70 @@
         <button id="enter-workshop-btn" class="enter-btn" type="button" disabled>
           <span>ENTER WORKSHOP</span>
         </button>
+      </div>
+    </div>
+
+    <!-- MENU State Overlay -->
+    <div id="menu-overlay" class="state-overlay" role="dialog" aria-modal="true" aria-label="Main Menu">
+      <div class="state-card">
+        <span class="corner-bolt corner-tl"></span>
+        <span class="corner-bolt corner-tr"></span>
+        <span class="corner-bolt corner-bl"></span>
+        <span class="corner-bolt corner-br"></span>
+        <p class="loading-kicker">WORKSHOP DRIVE SELECT</p>
+        <h2 class="state-title">KINETIC BOBBIN</h2>
+        <p class="state-desc">Press <strong>Space</strong> or click to wind the bobbin before time expires.</p>
+        <div id="menu-level-grid" class="level-grid" aria-label="Select Level"></div>
+        <button id="menu-play-btn" class="enter-btn" type="button">START LEVEL 01</button>
+      </div>
+    </div>
+
+    <!-- PAUSE State Overlay -->
+    <div id="pause-overlay" class="state-overlay" role="dialog" aria-modal="true" aria-label="Paused">
+      <div class="state-card state-card-compact">
+        <span class="corner-bolt corner-tl"></span>
+        <span class="corner-bolt corner-tr"></span>
+        <span class="corner-bolt corner-bl"></span>
+        <span class="corner-bolt corner-br"></span>
+        <p class="loading-kicker">DRIVE HALTED</p>
+        <h2 class="state-title">PAUSED</h2>
+        <div class="state-actions">
+          <button id="pause-resume-btn" class="enter-btn" type="button">RESUME</button>
+          <button id="pause-restart-btn" class="secondary-btn" type="button">RESTART LEVEL</button>
+          <button id="pause-menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WIN State Overlay -->
+    <div id="win-overlay" class="state-overlay" role="dialog" aria-modal="true" aria-label="Level Complete">
+      <div class="state-card state-card-compact">
+        <span class="corner-bolt corner-tl"></span>
+        <span class="corner-bolt corner-tr"></span>
+        <span class="corner-bolt corner-bl"></span>
+        <span class="corner-bolt corner-br"></span>
+        <p class="loading-kicker">CALIBRATION COMPLETE</p>
+        <h2 id="win-title" class="state-title state-title-win">LEVEL 01 COMPLETE</h2>
+        <div class="state-actions">
+          <button id="win-next-btn" class="enter-btn" type="button">NEXT LEVEL</button>
+          <button id="win-menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOSE State Overlay -->
+    <div id="lose-overlay" class="state-overlay" role="dialog" aria-modal="true" aria-label="Level Failed">
+      <div class="state-card state-card-compact">
+        <span class="corner-bolt corner-tl"></span>
+        <span class="corner-bolt corner-tr"></span>
+        <span class="corner-bolt corner-bl"></span>
+        <span class="corner-bolt corner-br"></span>
+        <p class="loading-kicker">TENSION LOST</p>
+        <h2 class="state-title state-title-lose">TIME EXPIRED</h2>
+        <div class="state-actions">
+          <button id="lose-retry-btn" class="enter-btn" type="button">RETRY LEVEL</button>
+          <button id="lose-menu-btn" class="secondary-btn" type="button">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>
