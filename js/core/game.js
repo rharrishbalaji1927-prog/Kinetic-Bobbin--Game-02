@@ -7,6 +7,7 @@ import { ThreadSystem } from './threadSystem.js';
 import { WindSystem } from './windSystem.js';
 import { MirrorSystem } from './mirrorSystem.js';
 import { TutorialSystem } from './tutorialSystem.js';
+import { AudioManager } from './audioManager.js';
 import { Renderer } from '../render/renderer.js';
 import { Bobbin } from '../entities/bobbin.js';
 import { getPatternById } from '../config/patterns.js';
@@ -29,7 +30,9 @@ export class Game {
     this.windSystem = new WindSystem();
     this.mirrorSystem = new MirrorSystem();
     this.tutorialSystem = new TutorialSystem();
+    this.audioManager = new AudioManager();
     this.renderer = new Renderer(this.canvasManager);
+    this._wasGusting = false;
 
     this.hudUpdateTimer = 0;
 
@@ -47,7 +50,16 @@ export class Game {
 
   _bindEvents() {
     // Phase change listener
-    this.state.onPhaseChange((phase) => this._syncUIWithPhase(phase));
+    this.state.onPhaseChange((phase) => {
+      this._syncUIWithPhase(phase);
+      if (phase === GamePhase.WIN) {
+        this.audioManager.playVictory();
+      } else if (phase === GamePhase.LOSE) {
+        this.audioManager.playDefeat();
+      } else if (phase === GamePhase.PLAYING) {
+        this.audioManager.unlock();
+      }
+    });
 
     // Level change listener
     this.levelManager.onLevelChange((level) => {
@@ -85,13 +97,17 @@ export class Game {
     // Interactive mirror 45-degree rotation hotkeys during PLAYING
     this.inputManager.onKeyPress('KeyQ', () => {
       if (this.state.phase === GamePhase.PLAYING) {
+        this.audioManager.unlock();
         this.mirrorSystem.rotateMirror('left');
+        this.audioManager.playMirror(this.mirrorSystem.mirrors[0]?.isAligned);
         this.tutorialSystem.notifyMirrorActivated();
       }
     });
     this.inputManager.onKeyPress('KeyE', () => {
       if (this.state.phase === GamePhase.PLAYING) {
+        this.audioManager.unlock();
         this.mirrorSystem.rotateMirror('right');
+        this.audioManager.playMirror(this.mirrorSystem.mirrors[1]?.isAligned);
         this.tutorialSystem.notifyMirrorActivated();
       }
     });
@@ -281,10 +297,24 @@ export class Game {
       this.bobbin.update(dt, this.state.phase === GamePhase.PLAYING);
       this.threadSystem.update(this.bobbin, dt, this.mirrorSystem.getEfficiencyMultiplier());
       if (this.state.phase === GamePhase.PLAYING) {
+        const ws = this.windSystem.getState();
+        if (ws.isGusting && !this._wasGusting) {
+          this.audioManager.playWindGust();
+        }
+        this._wasGusting = ws.isGusting;
+
+        if (this.bobbin.speedNormalized > 0.12) {
+          this.audioManager.playCrank(this.bobbin.speedNormalized);
+        }
+        const ts = this.threadSystem.getState();
+        if (ts.completedStitches > 0) {
+          this.audioManager.playSeamStitch(ts.completedStitches);
+        }
+
         this.tutorialSystem.update(dt, {
           bobbin: this.bobbin,
-          threadState: this.threadSystem.getState(),
-          windState: this.windSystem.getState(),
+          threadState: ts,
+          windState: ws,
         });
       }
     }
